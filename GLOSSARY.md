@@ -49,8 +49,16 @@ One way a **Product** is sold, such as by the stick or by the pack, with its own
 _Avoid_: Variant, pack size, UOM
 
 **Average Cost**:
-The running average of what a **Store** paid for the stock of a **Product** it holds.
+The running average of what a **Branch** paid for the stock of a **Product** it holds.
 _Avoid_: Cost price, last cost
+
+**Stock-In**:
+Goods arriving at a **Branch**, with what was paid for them.
+_Avoid_: Restock, delivery, purchase
+
+**Stock Count**:
+A count of what is physically there, taken as the truth at that moment. Anything that happened before it no longer changes the stock.
+_Avoid_: Inventory, audit, adjustment
 
 **Weighed Product**:
 A **Product** sold by weight or volume, where the buyer may ask for either a quantity or a peso amount ("₱20 worth").
@@ -71,8 +79,12 @@ The cancellation of a whole **Sale** within the **Shift** that made it, for a sa
 _Avoid_: Delete, cancel
 
 **Refund**:
-The return of some or all goods from an earlier **Sale**, with value given back at the time of the return.
+The return of some or all goods from an earlier **Sale**, with value given back at the time of the return. What the **Customer** still owes on that Sale is reduced before any cash is given.
 _Avoid_: Void, reversal
+
+**Correction**:
+A later entry that reverses something recorded by mistake after its **Shift** has closed. No cash moves and the closed Shift stays as it was.
+_Avoid_: Edit, adjustment, late void
 
 **Sale Number**:
 A **Sale**'s place in the unbroken sequence of the **Device** that made it, such as A-000123.
@@ -85,6 +97,22 @@ _Avoid_: Promo, markdown
 **Shift**:
 A period of selling from one **Device** and its cash drawer, between an opening and a closing count of the cash. Several people may sell in it, and whoever opened it answers for the cash.
 _Avoid_: Session, day
+
+**Cash In**:
+Cash put into the drawer during a **Shift** that did not come from a **Sale** or **Credit Payment**.
+_Avoid_: Deposit, float
+
+**Cash Out**:
+Cash taken from the drawer during a **Shift** for something other than a **Refund**.
+_Avoid_: Withdrawal, expense
+
+**Cash Difference**:
+The counted cash minus the cash a **Shift** should have held. Unknown, not zero, when nobody counted.
+_Avoid_: Shortage, variance
+
+**Needs Review**:
+The list of recorded entries that an **Owner** or **Manager** must accept or put right. Being on it does not undo an entry.
+_Avoid_: Errors, sync conflicts, pending
 
 ### Credit
 
@@ -99,6 +127,10 @@ _Avoid_: Loan, debt, credit sale
 **Credit Payment**:
 Money a **Customer** hands over to reduce their balance. It is cash collected, never a **Sale**.
 _Avoid_: Sale, settlement, collection
+
+**Write-Off**:
+An **Owner**'s decision that a **Customer**'s balance will never be paid. It is a loss, not a **Credit Payment**.
+_Avoid_: Forgiveness, bad debt
 
 **Credit Limit**:
 The most a **Customer** may owe before an **Owner** or **Manager** must approve more.

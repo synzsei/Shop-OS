@@ -7,11 +7,12 @@ import { RegisterDeviceForm } from './register-device-form'
 
 export default async function RegisterDevicePage() {
   const { storeId } = await currentStoreActor()
-  if ((await currentDevice())?.storeId === storeId) redirect('/devices')
+  const device = await currentDevice()
+  if (device?.storeId === storeId) redirect('/devices')
   const text = getText()
   return (
     <StoreScreen title={text.registerDevice.title} back={{ href: '/devices', words: text.registerDevice.back }}>
-      <RegisterDeviceForm text={text.registerDevice} />
+      <RegisterDeviceForm text={text.registerDevice} earlierDeviceId={device?.deviceId} />
     </StoreScreen>
   )
 }

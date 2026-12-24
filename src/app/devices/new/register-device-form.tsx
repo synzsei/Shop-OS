@@ -2,16 +2,22 @@
 
 import { type FormEvent, useState } from 'react'
 import { Field, FormError, SubmitButton } from '@/components/form'
+import { DeviceDatabase } from '@/app/sell/device-database'
 import { startAfreshAt } from '@/components/start-afresh'
 import type { RegisterDeviceError } from '@/server/operations'
 import type { Text } from '@/text'
 
 type RegisterDeviceText = Text['registerDevice']
-type Problem = RegisterDeviceError | 'already-registered' | 'unknown'
+type Problem = RegisterDeviceError | 'already-registered' | 'sales-waiting' | 'unknown'
 
 /** Asks the server to register this browser. Returns null when it worked, or what went wrong. */
-async function registerThisDevice(name: FormDataEntryValue | null): Promise<Problem | null> {
+async function registerThisDevice(
+  name: FormDataEntryValue | null,
+  earlierDeviceId: string | undefined,
+): Promise<Problem | null> {
   try {
+    // Registering replaces the earlier credential, and nothing else could send what that Device recorded.
+    if (earlierDeviceId && !(await new DeviceDatabase(earlierDeviceId).stopRecording())) return 'sales-waiting'
     const response = await fetch('/api/devices', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -24,7 +30,11 @@ async function registerThisDevice(name: FormDataEntryValue | null): Promise<Prob
   }
 }
 
-export function RegisterDeviceForm({ text }: { text: RegisterDeviceText }) {
+export function RegisterDeviceForm({ text, earlierDeviceId }: {
+  text: RegisterDeviceText
+  /** What this browser is registered as now, for another Store. */
+  earlierDeviceId?: string
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<keyof RegisterDeviceText['errors']>()
 
@@ -33,7 +43,7 @@ export function RegisterDeviceForm({ text }: { text: RegisterDeviceText }) {
     const name = new FormData(event.currentTarget).get('name')
     setBusy(true)
     setError(undefined)
-    const problem = await registerThisDevice(name)
+    const problem = await registerThisDevice(name, earlierDeviceId)
     if (problem === null) return startAfreshAt('/sell')
     // Registered since this form was opened, or by an earlier tap. The first screen knows where to go next.
     if (problem === 'signed-out' || problem === 'already-registered') return startAfreshAt('/')

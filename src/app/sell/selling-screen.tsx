@@ -1,45 +1,165 @@
 'use client'
 
+import { useState } from 'react'
+import { Button } from '@/components/button'
+import { Field } from '@/components/form'
 import { ProductLine } from '@/components/product-line'
 import { Screen } from '@/components/screen'
 import { Signboard } from '@/components/signboard'
 import { TextLink } from '@/components/text-link'
+import { pesosToRead } from '@/money'
+import { saleNumberToRead } from '@/sale-number'
+import type { Catalogue } from '@/server/operations'
 import { getText } from '@/text'
+import { addToCart, type Cart, countOf, totalOf } from './cart'
 import { useCatalogueCopy } from './catalogue-copy'
+import { DeviceDatabase } from './device-database'
+import { useOutgoingQueue } from './outgoing-queue'
+import { Payment } from './payment'
 
 /** A mini mart's whole catalogue is too long a list for a cheap phone. */
 const mostShown = 100
 
-/** What is for sale comes from the copy on the Device, never straight from the server (ADR-0002). */
+type Finished = { saleNumber: string; changeCentavos: number }
+
+/**
+ * Selling works from the copy on the Device and records into the queue on the Device. It never waits for the server
+ * (ADR-0002).
+ */
 export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: string }) {
+  const text = getText()
+  const [database] = useState(() => new DeviceDatabase(deviceId))
+  const { copy, upToDate } = useCatalogueCopy(database)
+  const recordSale = useOutgoingQueue(database)
+  const [cart, setCart] = useState<Cart>([])
+  const [paying, setPaying] = useState(false)
+  const [finished, setFinished] = useState<Finished>()
+
+  function payFor(nowPaying: boolean) {
+    setPaying(nowPaying)
+    window.scrollTo(0, 0)
+  }
+
+  async function finish(cashReceivedCentavos: number) {
+    const lines = cart.map(({ sellingUnitId, count, priceCentavos }) => ({ sellingUnitId, count, priceCentavos }))
+    const number = await recordSale({ lines, cashReceivedCentavos })
+    setFinished({
+      saleNumber: saleNumberToRead(prefix, number),
+      changeCentavos: cashReceivedCentavos - totalOf(cart),
+    })
+    setCart([])
+    payFor(false)
+  }
+
+  function screen() {
+    if (finished) {
+      return (
+        <>
+          <div role="status" className="mb-8">
+            <h1 className="text-4xl font-bold tabular-nums">
+              {text.payment.change(pesosToRead(finished.changeCentavos))}
+            </h1>
+            <p className="text-ink-soft mt-2 text-lg">{text.sellingScreen.recorded(finished.saleNumber)}</p>
+          </div>
+          <Button look="main" onClick={() => setFinished(undefined)}>
+            {text.sellingScreen.next}
+          </Button>
+        </>
+      )
+    }
+    if (paying && cart.length > 0) {
+      return (
+        <Payment
+          text={text.payment}
+          cart={cart}
+          onChange={setCart}
+          onBack={() => payFor(false)}
+          onFinish={finish}
+        />
+      )
+    }
+    return (
+      <>
+        <div className="mb-4 flex items-baseline justify-between gap-4">
+          <h1 className="text-2xl font-bold">{text.sellingScreen.title}</h1>
+          <p className="text-ink-soft">{text.sellingScreen.device(prefix)}</p>
+        </div>
+        <div role="status">
+          {copy === null && (
+            <p className="text-ink-soft text-lg">
+              {upToDate ? text.sellingScreen.copying : text.sellingScreen.notCopied}
+            </p>
+          )}
+          {copy && !upToDate && <p className="border-wrong mb-2 border-l-4 pl-3">{text.sellingScreen.old}</p>}
+          {copy?.products.length === 0 && <p className="text-ink-soft text-lg">{text.sellingScreen.none}</p>}
+        </div>
+        {copy && (copy.products.length > 0 || cart.length > 0) && (
+          <Choosing products={copy.products} cart={cart} onChange={setCart} onPay={() => payFor(true)} />
+        )}
+        <div className="mt-10">
+          <TextLink href="/sign-in">{text.sellingScreen.toOwner}</TextLink>
+        </div>
+      </>
+    )
+  }
+
+  return <Screen sign={<Signboard>{copy?.storeName ?? '\u00a0'}</Signboard>}>{screen()}</Screen>
+}
+
+/** Products whose name has every word searched for, in any order, as on the owner's own list. */
+function search(products: Catalogue['products'], typed: string) {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  return products.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
+}
+
+function Choosing({ products, cart, onChange, onPay }: {
+  products: Catalogue['products']
+  cart: Cart
+  onChange: (cart: Cart) => void
+  onPay: () => void
+}) {
   const text = getText().sellingScreen
-  const { copy, upToDate } = useCatalogueCopy(deviceId)
+  const [typed, setTyped] = useState('')
+  const found = search(products, typed)
+
+  function add({ name, sellingUnits }: Catalogue['products'][number]) {
+    // A Product has one Selling Unit for now.
+    const [unit] = sellingUnits
+    if (unit) onChange(addToCart(cart, { sellingUnitId: unit.id, name, priceCentavos: unit.priceCentavos }))
+  }
+
   return (
-    <Screen sign={<Signboard>{copy?.storeName ?? '\u00a0'}</Signboard>}>
-      <div className="mb-4 flex items-baseline justify-between gap-4">
-        <h1 className="text-2xl font-bold">{text.title}</h1>
-        <p className="text-ink-soft">{text.device(prefix)}</p>
-      </div>
-      <div role="status">
-        {copy === null && <p className="text-ink-soft text-lg">{upToDate ? text.copying : text.notCopied}</p>}
-        {copy && !upToDate && <p className="border-wrong mb-2 border-l-4 pl-3">{text.old}</p>}
-        {copy?.products.length === 0 && <p className="text-ink-soft text-lg">{text.none}</p>}
-      </div>
-      {copy && (
-        <ul className="divide-line/40 divide-y">
-          {copy.products.slice(0, mostShown).map((product) => (
+    <>
+      <Field
+        label={text.search}
+        name="search"
+        type="search"
+        autoComplete="off"
+        value={typed}
+        onChange={(event) => setTyped(event.target.value)}
+      />
+      {found.length === 0 && <p className="text-ink-soft mt-6 text-lg">{text.noneFound}</p>}
+      <ul className="divide-line/40 mt-4 divide-y">
+        {found.slice(0, mostShown).map((product) => {
+          const count = product.sellingUnits.reduce((sum, unit) => sum + countOf(cart, unit.id), 0)
+          return (
             <li key={product.id}>
-              <ProductLine product={product} />
+              <button type="button" className="w-full text-left" onClick={() => add(product)}>
+                <ProductLine product={product} note={count > 0 ? text.inCart(count) : undefined} />
+              </button>
             </li>
-          ))}
-        </ul>
+          )
+        })}
+      </ul>
+      {found.length > mostShown && <p className="text-ink-soft mt-4">{text.more(mostShown, found.length)}</p>}
+      {cart.length > 0 && (
+        // It stays in reach however far down the list the last thing was.
+        <div className="bg-counter border-line/40 sticky bottom-0 border-t py-4">
+          <Button look="main" onClick={onPay}>
+            {text.toPayment(pesosToRead(totalOf(cart)))}
+          </Button>
+        </div>
       )}
-      {copy && copy.products.length > mostShown && (
-        <p className="text-ink-soft mt-4">{text.more(mostShown, copy.products.length)}</p>
-      )}
-      <div className="mt-10">
-        <TextLink href="/sign-in">{text.toOwner}</TextLink>
-      </div>
-    </Screen>
+    </>
   )
 }

@@ -20,6 +20,9 @@ export default async function OwnerScreen() {
         <ButtonLink look="main" href="/products">
           {text.ownerScreen.products}
         </ButtonLink>
+        <ButtonLink look="quiet" href="/sales">
+          {text.ownerScreen.sales}
+        </ButtonLink>
         <ButtonLink look="quiet" href="/devices">
           {text.ownerScreen.devices}
         </ButtonLink>

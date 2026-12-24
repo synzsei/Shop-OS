@@ -41,6 +41,18 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     const listDevices = operations.listDevices as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>
     return listDevices(deps, a.actor, { storeId: b.actor.storeId })
   },
+  listSales: (a, b) => {
+    const listSales = operations.listSales as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>
+    return listSales(deps, a.actor, { storeId: b.actor.storeId, deviceId: b.device.deviceId })
+  },
+  recordEntries: (a, b) => {
+    const { storeId, ...theirs } = b.device
+    const sold = { ...a.sale, id: crypto.randomUUID() }
+    // B's own Sale, one of what B sells, and one in B's Shift.
+    const entries = [b.sale, { ...sold, lines: b.sale.lines }, { ...sold, shift: b.sale.shift }]
+    const input = { entries: entries.map((entry) => ({ ...entry, ...theirs, storeId })), storeId, ...theirs }
+    return operations.recordEntries(deps, a.device, input)
+  },
   registerDevice: (a, b) => {
     const input = { name: 'Changed', id: b.device.deviceId, storeId: b.actor.storeId, prefix: b.device.prefix }
     return operations.registerDevice(deps, a.actor, input)
@@ -218,6 +230,13 @@ describe('tables', () => {
     ['selling_unit', 'product_id', 'product', {}],
     ['price_change', 'selling_unit_id', 'selling_unit', {}],
     ['device', 'branch_id', 'branch', { prefix: 'NEW', credential_hash: 'new' }],
+    ['shift', 'branch_id', 'branch', {}],
+    ['shift', 'device_id', 'device', {}],
+    ['sale', 'branch_id', 'branch', {}],
+    ['sale', 'device_id', 'device', {}],
+    ['sale', 'shift_id', 'shift', {}],
+    ['sale_line', 'sale_id', 'sale', {}],
+    ['sale_line', 'selling_unit_id', 'selling_unit', { place: 2 }],
   ])("%s cannot point its %s into another Store", async (table, column, target, unique) => {
     const { a, b } = await twoStores()
     const own = (await everythingIn(a.actor.storeId))[table]?.[0] as object

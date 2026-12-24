@@ -31,6 +31,7 @@ Both kinds of test drop and recreate their own databases, `shop_os_test` and `sh
 
 - **An operation** goes in `src/server/operations/`. Wrap it in `storeOperation`, which sets the current Store from the session. Then add it to the list in `tests/server/store-separation.test.ts`; the type check fails until you do.
 - **An operation for a Device**, such as counter work, is wrapped in `deviceOperation` instead. It also goes in the list in `tests/server/catalogue.test.ts`, which proves that no cost is sent to a Device.
+- **Something a Device records**, such as a Sale, never gets a request of its own. It is added to the outgoing queue in `src/app/sell/outgoing-queue.ts`, with or without internet, and `recordEntries` records it once however often it is sent.
 - **A table a Store owns** gets a `store_id` and the `storeSeparation` policy in `src/db/schema.ts`. Run `npm run db:generate`, then grant `shop_os_app` only the rights it needs in a custom migration (`npx drizzle-kit generate --custom`). The store separation tests find the table by themselves, and need `newOwnerWithRecords` to put a row in it.
 - **A reference between two tables a Store owns** must include `store_id` in the foreign key. Postgres ignores row-level security when it checks foreign keys, so an ID alone could point into another Store.
 - **Words on a screen** go in `src/text/`.

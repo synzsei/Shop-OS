@@ -1,16 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
-import { at, signUpWithStore } from './support'
+import { addProduct, at, registerAs, signIn, signUpWithStore } from './support'
 
 test.use(at('10.0.0.3'))
-
-async function addProduct(page: Page, product: { name: string; price: string; cost: string }) {
-  await page.goto('/products/new')
-  await page.getByLabel('Name', { exact: true }).fill(product.name)
-  await page.getByLabel('Price').fill(product.price)
-  await page.getByLabel('Cost').fill(product.cost)
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page).toHaveURL('/products')
-}
 
 async function changePrice(page: Page, name: string, price: string) {
   await page.goto('/products')
@@ -31,10 +22,7 @@ test('an Owner registers a phone, which then sells from its own copy of the cata
   const phoneContext = await browser.newContext(at('10.0.0.4'))
   const phone = await phoneContext.newPage()
   await phone.clock.install()
-  await phone.goto('/sign-in')
-  await phone.getByLabel('Email').fill('rosa@example.com')
-  await phone.getByLabel('Password').fill('correct horse battery')
-  await phone.getByRole('button', { name: 'Sign in' }).click()
+  await signIn(phone, 'rosa@example.com')
   // An owner screen with the cost on it, which must not still be there after registering.
   await phone.getByRole('link', { name: 'Products' }).click()
   await phone.getByRole('link', { name: 'Sardines 155g' }).click()
@@ -92,13 +80,6 @@ test('an Owner registers a phone, which then sells from its own copy of the cata
   expect(sent.join('\n')).toContain('Sardines 155g')
   expect(sent.join('\n')).not.toMatch(/7777\.?77/)
 })
-
-async function registerAs(page: Page, name: string) {
-  await page.goto('/devices/new')
-  await page.getByLabel('Device name').fill(name)
-  await page.getByRole('button', { name: 'Register this device' }).click()
-  await expect(page).toHaveURL('/sell')
-}
 
 test('an Owner who signs in on a registered Device is signed out by going back to selling', async ({ browser }) => {
   const phone = await (await browser.newContext(at('10.0.0.5'))).newPage()

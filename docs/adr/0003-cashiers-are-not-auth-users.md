@@ -5,3 +5,7 @@ Many cashiers have no work email, and they share a device. An Owner or Manager s
 ## Considered Options
 
 - **A Better Auth account per cashier, with a username or made-up email**: one permission system, but slower onboarding and passwords that would be shared or forgotten.
+
+## Consequences
+
+- PINs must work offline, so each Device holds hashed PINs. Someone who steals a Device could eventually crack a short PIN. We accept this because a PIN is useless away from a registered Device, and we limit it with longer PINs for Owners and Managers (6 digits, against 4 for Cashiers), a lock after 5 wrong tries, and removal of lost Devices.

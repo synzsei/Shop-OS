@@ -1,6 +1,6 @@
 # Sales originate on the device, not the server
 
-The device creates each sale's ID and timestamp and runs the cart on a local copy of the catalogue. The server records what it is sent and treats a repeated ID as the same sale. We do this from Stage 1, before offline selling ships in Stage 3, because converting a server-first selling screen later would mean rewriting it.
+The device creates each sale's ID and timestamp and runs the cart on a local copy of the catalogue. The server records what it is sent and treats a repeated ID as the same sale. Offline selling is part of Release 1, because a store that cannot sell offline still needs its notebook.
 
 ## Consequences
 

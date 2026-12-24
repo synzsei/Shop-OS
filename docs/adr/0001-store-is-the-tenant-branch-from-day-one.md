@@ -1,8 +1,8 @@
 # Store is the tenant, and Branch exists from day one
 
-One Better Auth organization is one Store, meaning the business, and a Store's locations are Branches inside it. Every Store gets one Branch at sign-up, and sales, shifts and stock belong to a Branch from Stage 1, even though multi-branch features arrive in Stage 4 and the interface hides Branches until there is a second one. Adding a branch to append-only sales and stock history later would mean rewriting records we promise never to edit.
+One Better Auth organization is one Store, meaning the business, and a Store's locations are Branches inside it. Every Store gets one Branch at sign-up, and sales, shifts and stock belong to a Branch from Release 1, even though multi-branch features arrive in Release 3 and the interface hides Branches until there is a second one. Adding a branch to append-only sales and stock history later would mean rewriting records we promise never to edit.
 
-Row-level security by `store_id` also applies from the first table, not from Stage 4.
+Row-level security by `store_id` also applies from the first table, not only once there are many stores.
 
 ## Considered Options
 

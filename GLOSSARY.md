@@ -35,7 +35,7 @@ A phone, tablet or laptop that an **Owner** or **Manager** has registered for se
 _Avoid_: Terminal, register, POS
 
 **PIN**:
-A short code that shows which person is using a **Device**. It means nothing away from a registered Device.
+A short code that shows which person is using a **Device**, and by which an **Owner** or **Manager** approves something on a Cashier's Device. It means nothing away from a registered Device.
 _Avoid_: Password, passcode
 
 ### Catalogue and stock
@@ -52,6 +52,14 @@ _Avoid_: Variant, pack size, UOM
 The running average of what a **Store** paid for the stock of a **Product** it holds.
 _Avoid_: Cost price, last cost
 
+**Weighed Product**:
+A **Product** sold by weight or volume, where the buyer may ask for either a quantity or a peso amount ("₱20 worth").
+_Avoid_: Loose item, bulk item
+
+**Quick Item**:
+Something sold by a typed name and price because no **Product** exists for it yet. It waits for the **Owner** to turn it into one.
+_Avoid_: Custom item, open item, misc
+
 ### Selling
 
 **Sale**:
@@ -66,8 +74,16 @@ _Avoid_: Delete, cancel
 The return of some or all goods from an earlier **Sale**, with value given back at the time of the return.
 _Avoid_: Void, reversal
 
+**Sale Number**:
+A **Sale**'s place in the unbroken sequence of the **Device** that made it, such as A-000123.
+_Avoid_: Receipt number, invoice number
+
+**Discount**:
+An amount taken off one line or a whole **Sale**, in pesos or percent. One on a whole Sale is shared across its lines.
+_Avoid_: Promo, markdown
+
 **Shift**:
-A period of selling between an opening and a closing count of the cash.
+A period of selling from one **Device** and its cash drawer, between an opening and a closing count of the cash. Several people may sell in it, and whoever opened it answers for the cash.
 _Avoid_: Session, day
 
 ### Credit
@@ -83,6 +99,16 @@ _Avoid_: Loan, debt, credit sale
 **Credit Payment**:
 Money a **Customer** hands over to reduce their balance. It is cash collected, never a **Sale**.
 _Avoid_: Sale, settlement, collection
+
+**Credit Limit**:
+The most a **Customer** may owe before an **Owner** or **Manager** must approve more.
+_Avoid_: Cap, allowance
+
+**Opening Balance**:
+What a **Customer** already owed when the **Store** began using Shop OS. It is owed like a **Credit Entry** but never came from a **Sale**.
+_Avoid_: Starting debt, imported sale
+
+### Results
 
 **Gross Profit**:
 What a **Sale** brought in minus the **Average Cost** of the goods at that moment. Unknown, not zero, when the cost is unknown.

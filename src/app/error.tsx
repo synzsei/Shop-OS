@@ -4,8 +4,8 @@ import { Button } from '@/components/button'
 import { Screen } from '@/components/screen'
 import { Signboard } from '@/components/signboard'
 import { getText } from '@/text'
+import { useHasNetwork } from './has-network'
 import { NeedsInternet } from './offline/needs-internet'
-import { useHasNetwork } from './sell/connection'
 
 export default function Failure() {
   const text = getText()

@@ -6,20 +6,35 @@
 /** With a kept copy at hand, a person at a counter does not wait longer than this for a poor connection. */
 const longestWait = 4_000
 
-const keptScreen = (screen) => caches.match(screen, { cacheName: `screen ${screen}`, ignoreVary: true })
+const cacheOf = (screen) => `screen ${screen}`
+
+const keptScreen = (screen) => caches.match(screen, { cacheName: cacheOf(screen), ignoreVary: true })
+
+// Their names change whenever they do, so a kept one is never out of date.
+const file = async (request) => (await caches.match(request, { ignoreVary: true })) ?? fetch(request)
 
 const after = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 
+/** Fails unless everything the page needs is at hand, because a page without its scripts shows nothing. */
+async function wholePage(response) {
+  const html = await response.clone().text()
+  const files = new Set(html.match(/\/_next\/static\/[^"'\\\s<>()&]+/g))
+  const answers = await Promise.all([...files].map(file))
+  if (!answers.every(({ ok }) => ok)) throw new Error('Part of the page is missing')
+  return response
+}
+
 async function sellingScreen(request) {
+  const asked = fetch(request)
   const kept = await keptScreen('/sell')
-  const asked = fetch(request).then(async (response) => {
-    // Sent elsewhere, because this browser is no longer a Device.
-    if (response.type === 'opaqueredirect') await caches.delete('screen /sell')
-    return response
-  })
   if (!kept) return asked
-  const answer = await Promise.race([asked.catch(() => null), after(longestWait)])
-  return answer && answer.status < 500 ? answer : kept
+  const whole = asked.then(async (response) => {
+    if (response.ok) return wholePage(response)
+    // Sent elsewhere, because this browser is no longer a Device.
+    if (response.type === 'opaqueredirect') await caches.delete(cacheOf('/sell'))
+    return response.status < 500 ? response : null
+  })
+  return (await Promise.race([whole.catch(() => null), after(longestWait)])) ?? kept
 }
 
 async function openScreen(request) {
@@ -38,8 +53,5 @@ self.addEventListener('fetch', (event) => {
   const { origin, pathname } = new URL(request.url)
   if (origin !== self.location.origin || request.method !== 'GET') return
   if (request.mode === 'navigate') event.respondWith(openScreen(request))
-  // Their names change whenever they do, so a kept one is never out of date.
-  else if (pathname.startsWith('/_next/static/')) {
-    event.respondWith(caches.match(request, { ignoreVary: true }).then((kept) => kept ?? fetch(request)))
-  }
+  else if (pathname.startsWith('/_next/static/')) event.respondWith(file(request))
 })

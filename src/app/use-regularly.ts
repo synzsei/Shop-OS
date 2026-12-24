@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 
-/** How often a Device that is in use talks to the server without being asked to. */
+/** How often a page that is in use does something without being asked to. */
 const workEvery = 60_000
 
 /** Never does the work twice at once. Asked for again meanwhile, it is done once more afterwards. */
@@ -35,11 +35,13 @@ export function useRegularly(work: () => Promise<void>): () => Promise<void> {
     }
     doUnlessHidden()
     const timer = setInterval(doUnlessHidden, workEvery)
-    window.addEventListener('online', doUnlessHidden)
+    // Even if another window covers this one, because what is waiting should not wait for a person.
+    const doOnline = () => void doNow()
+    window.addEventListener('online', doOnline)
     document.addEventListener('visibilitychange', doUnlessHidden)
     return () => {
       clearInterval(timer)
-      window.removeEventListener('online', doUnlessHidden)
+      window.removeEventListener('online', doOnline)
       document.removeEventListener('visibilitychange', doUnlessHidden)
     }
   }, [doNow])

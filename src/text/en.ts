@@ -96,18 +96,22 @@ export const en = {
   syncStatus: {
     synced: 'Everything is synced.',
     waiting: (count: number) => (count === 1 ? '1 sale is waiting to sync.' : `${count} sales are waiting to sync.`),
-    offline: 'No connection. You can keep selling, and your sales are kept on this device until it is back.',
-    offlineNoSelling: 'No connection.',
+    notConnected: 'This device cannot reach Shop OS.',
+    keepSelling: 'You can keep selling, and your sales are kept here until it can.',
     onlineOnly: 'An iPhone or iPad can only sell with internet. To sell without it, use an Android phone or a laptop.',
-    stopsAt: (time: string) => `Connect this device to the internet before ${time}, or new sales will stop.`,
+    stopsAt: (time: string) => `New sales will stop on ${time} unless this device syncs before then. Check its internet.`,
   },
-  stopped: {
-    title: 'New sales have stopped',
-    body: 'This device has been offline for too long. Connect it to the internet to go on selling.',
-    onlineOnlyTitle: 'Selling here needs internet',
-    onlineOnlyBody:
-      'Selling without internet is not supported on iPhone and iPad. Connect to go on, or use an Android phone or a laptop.',
-    safe: 'Sales already recorded are safe. Any that are waiting will sync by themselves.',
+  halted: {
+    stopped: {
+      title: 'New sales have stopped',
+      body: 'This device has gone too long without syncing. Check its internet. You can sell again once it has synced.',
+    },
+    onlineOnly: {
+      title: 'Selling here needs internet',
+      body: 'Selling without internet is not supported on iPhone and iPad. Connect to go on, or use an Android phone or a laptop.',
+    },
+    safe: 'Sales already recorded are safe. Any that are waiting will sync by themselves once there is internet.',
+    retry: 'Try again',
   },
   payment: {
     title: 'Cart',

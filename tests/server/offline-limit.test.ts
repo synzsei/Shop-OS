@@ -28,7 +28,7 @@ test.each([0, 8, 2.5, Number.NaN])('a limit of %s days is refused, and the one b
   const { owner } = await storeWithDevice()
   await setOfflineLimit(deps, owner, { days: 3 })
 
-  expect(await setOfflineLimit(deps, owner, { days })).toEqual({ ok: false, error: 'not-1-to-7-days' })
+  expect(await setOfflineLimit(deps, owner, { days })).toEqual({ ok: false, error: 'days-out-of-range' })
 
   expect(await viewStore(deps, owner)).toMatchObject({ offlineLimitDays: 3 })
 })

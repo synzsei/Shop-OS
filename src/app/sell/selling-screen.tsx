@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { keepScreen } from '@/app/kept-screens'
+import { useState } from 'react'
+import { useHasNetwork } from '@/app/has-network'
+import { useKeptScreen } from '@/app/kept-screens'
 import { Button } from '@/components/button'
 import { Field } from '@/components/form'
 import { ProductLine } from '@/components/product-line'
@@ -15,8 +16,8 @@ import type { Catalogue } from '@/server/operations'
 import { getText } from '@/text'
 import { addToCart, type Cart, countOf, totalOf } from './cart'
 import { useCatalogueCopy } from './catalogue-copy'
-import { maySellOfflineHere, useHasNetwork, useMaySellOffline } from './connection'
 import { DeviceDatabase } from './device-database'
+import { maySellOfflineHere, useMaySellOffline } from './may-sell-offline'
 import { useOfflineLimit } from './offline-limit'
 import { useOutgoingQueue } from './outgoing-queue'
 import { Payment } from './payment'
@@ -34,9 +35,9 @@ type Finished = { saleNumber: string; changeCentavos: number }
 export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: string }) {
   const text = getText()
   const [database] = useState(() => new DeviceDatabase(deviceId))
-  const { copy, upToDate } = useCatalogueCopy(database)
-  const { waiting, recordSale } = useOutgoingQueue(database)
-  const connected = useHasNetwork() && upToDate
+  const { copy, upToDate, checkNow } = useCatalogueCopy(database)
+  const { waiting, gotThrough, sendNow, recordSale } = useOutgoingQueue(database)
+  const connected = useHasNetwork() && upToDate && gotThrough
   const maySellOffline = useMaySellOffline()
   // A copy from before there was a limit in it is replaced as soon as there is internet.
   const { stopped, stoppedNow, warnOf } = useOfflineLimit(database, copy?.offlineLimitDays ?? longestOfflineDays)
@@ -44,9 +45,8 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
   const [paying, setPaying] = useState(false)
   const [finished, setFinished] = useState<Finished>()
 
-  useEffect(() => {
-    if (maySellOfflineHere()) void keepScreen('/sell')
-  }, [])
+  const halted = stopped ? 'stopped' : connected || maySellOffline ? null : 'onlineOnly'
+  useKeptScreen('/sell', maySellOfflineHere)
 
   function payFor(nowPaying: boolean) {
     setPaying(nowPaying)
@@ -55,6 +55,8 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
 
   async function finish(cashReceivedCentavos: number) {
     if (stoppedNow()) return
+    // What the screen knows may be a minute old.
+    if (!maySellOffline && !(await checkNow())) return
     const lines = cart.map(({ sellingUnitId, count, priceCentavos }) => ({ sellingUnitId, count, priceCentavos }))
     const number = await recordSale({ lines, cashReceivedCentavos })
     setFinished({
@@ -82,12 +84,15 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
       )
     }
     // The cart is kept, and is there again once selling can go on.
-    if (stopped || !(connected || maySellOffline)) {
+    if (halted) {
       return (
         <>
-          <h1 className="text-2xl font-bold">{stopped ? text.stopped.title : text.stopped.onlineOnlyTitle}</h1>
-          <p className="mt-2 text-lg">{stopped ? text.stopped.body : text.stopped.onlineOnlyBody}</p>
-          <p className="mt-2 text-lg">{text.stopped.safe}</p>
+          <h1 className="text-2xl font-bold">{text.halted[halted].title}</h1>
+          <p className="mt-2 text-lg">{text.halted[halted].body}</p>
+          <p className="mt-2 mb-8 text-lg">{text.halted.safe}</p>
+          <Button look="main" onClick={() => void Promise.all([sendNow(), checkNow()])}>
+            {text.halted.retry}
+          </Button>
         </>
       )
     }
@@ -137,7 +142,7 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
             waiting={waiting}
             connected={connected}
             maySellOffline={maySellOffline}
-            stopped={stopped}
+            halted={halted !== null}
             warnOf={warnOf}
           />
         </>

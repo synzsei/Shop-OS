@@ -13,7 +13,7 @@ export class DeviceDatabase extends Dexie {
   declare catalogue: Table<Catalogue, typeof onlyOne>
   /** How far this Device's own Sales have got. */
   declare leftOff: Table<LeftOff, typeof onlyOne>
-  /** When this Device last had nothing left to tell the server and heard from it, by this Device's clock. */
+  /** Set by `markInTouch`. */
   declare inTouch: Table<{ at: number }, typeof onlyOne>
   /** The outgoing queue, in the order things were recorded. */
   declare queue: Table<Waiting, number, Omit<Waiting, 'place'>>
@@ -24,6 +24,15 @@ export class DeviceDatabase extends Dexie {
     this.version(1).stores({ catalogue: '' })
     this.version(2).stores({ leftOff: '', queue: '++place' })
     this.version(3).stores({ inTouch: '' })
+  }
+
+  /**
+   * Starts the days offline again from now, by this Device's clock. That is for when the server has just answered for
+   * everything in the queue, or has just been reached with nothing in it. Only hearing from the server is not enough, or
+   * Sales that never get through would stay hidden (ADR-0002). One the server could not read has been answered for.
+   */
+  async markInTouch(): Promise<void> {
+    await this.inTouch.put({ at: Date.now() }, onlyOne)
   }
 
   /**

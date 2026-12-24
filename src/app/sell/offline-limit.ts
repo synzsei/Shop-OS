@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useState } from 'react'
+import { useRegularly } from '@/app/use-regularly'
 import { type DeviceDatabase, onlyOne } from './device-database'
-import { useRegularly } from './use-regularly'
 
 const hour = 60 * 60 * 1000
 const day = 24 * hour

@@ -4,14 +4,14 @@ import type { Text } from '@/text'
 import { timeToRead } from '@/text'
 
 /** Always on the selling screen, so that whoever is selling knows whether their work is safe. */
-export function SyncStatus({ text, waiting, connected, maySellOffline, stopped, warnOf }: {
+export function SyncStatus({ text, waiting, connected, maySellOffline, halted, warnOf }: {
   text: Text['syncStatus']
   /** How many entries are in the outgoing queue, or undefined for the moment before that is known. */
   waiting: number | undefined
   connected: boolean
   maySellOffline: boolean
-  /** Whether this Device has been offline for too long to sell. */
-  stopped: boolean
+  /** Whether this Device may not sell just now. */
+  halted: boolean
   /** When new Sales will stop, if that is soon. */
   warnOf: Date | null
 }) {
@@ -28,7 +28,8 @@ export function SyncStatus({ text, waiting, connected, maySellOffline, stopped, 
         </p>
         {!connected && (
           <p className="text-ink-soft text-sm">
-            {maySellOffline && !stopped ? text.offline : text.offlineNoSelling}
+            {text.notConnected}
+            {!halted && ` ${text.keepSelling}`}
           </p>
         )}
         {connected && !maySellOffline && <p className="text-ink-soft text-sm">{text.onlineOnly}</p>}

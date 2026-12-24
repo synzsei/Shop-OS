@@ -2,22 +2,24 @@
 
 import { useState } from 'react'
 import type { Text } from '@/text'
-import { authRequest, startAfreshAt } from './auth-request'
-import { Button } from './button'
+import { authRequest } from './auth-request'
+import { Button, type Look } from './button'
 import { FormError } from './form'
+import { startAfreshAt } from './start-afresh'
 
-export function SignOutButton({ text }: { text: Text['signOut'] }) {
+export function SignOutButton({ text, look = 'quiet' }: { text: Text['signOut'] } & Partial<Look>) {
   const [failed, setFailed] = useState(false)
 
   async function signOut() {
     setFailed(false)
     if (await authRequest('/sign-out')) setFailed(true)
-    else startAfreshAt('/sign-in')
+    // From there a registered Device goes to its selling screen, and anything else to signing in.
+    else startAfreshAt('/')
   }
 
   return (
-    <div className="mt-10 space-y-3">
-      <Button look="quiet" onClick={signOut}>
+    <div className="space-y-3">
+      <Button look={look} onClick={signOut}>
         {text.submit}
       </Button>
       <FormError>{failed && text.failed}</FormError>

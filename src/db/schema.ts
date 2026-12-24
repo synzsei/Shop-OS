@@ -24,6 +24,9 @@ const currentStoreId = sql.raw(`nullif(current_setting('app.store_id', true), ''
 /** The person set by `enterAsPerson` for the current transaction, or null outside one. */
 const currentUserId = sql.raw(`nullif(current_setting('app.user_id', true), '')::uuid`)
 
+/** The credential set by `enterAsDevice` for the current transaction, or null outside one. */
+const currentDeviceCredentialHash = sql.raw(`nullif(current_setting('app.device_credential_hash', true), '')`)
+
 /** Every table a Store owns has this policy. It shows nothing and takes nothing when no Store is set. */
 const storeSeparation = (storeId: AnyPgColumn) =>
   pgPolicy('store_separation', { to: appRole, using: sql`${storeId} = ${currentStoreId}` })
@@ -151,7 +154,41 @@ export const branch = pgTable(
       .references(() => store.id),
     createdAt: at().notNull(),
   },
-  (table) => [index().on(table.storeId), storeSeparation(table.storeId)],
+  // For foreign keys that include the Store. It also indexes store_id.
+  (table) => [unique().on(table.storeId, table.id), storeSeparation(table.storeId)],
+)
+
+export const device = pgTable(
+  'device',
+  {
+    id: id(),
+    storeId: uuid().notNull(),
+    branchId: uuid().notNull(),
+    name: text().notNull(),
+    /** Starts every Sale Number the Device gives, such as the A in A-000123. */
+    prefix: text().notNull(),
+    /** The credential itself is only ever on the Device. */
+    credentialHash: text().notNull().unique(),
+    registeredBy: uuid()
+      .notNull()
+      .references(() => user.id),
+    registeredAt: at().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'device_branch_fk',
+      columns: [table.storeId, table.branchId],
+      foreignColumns: [branch.storeId, branch.id],
+    }),
+    unique().on(table.storeId, table.prefix),
+    storeSeparation(table.storeId),
+    // A Device has to be recognised before any Store is current.
+    pgPolicy('own_device', {
+      for: 'select',
+      to: appRole,
+      using: sql`${currentStoreId} is null and ${table.credentialHash} = ${currentDeviceCredentialHash}`,
+    }),
+  ],
 )
 
 /** Better Auth will not start without this table. The app's role has no rights on it until Managers are invited. */

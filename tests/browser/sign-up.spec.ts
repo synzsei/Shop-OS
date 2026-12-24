@@ -1,4 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
+import { at } from './support'
+
+test.use(at('10.0.0.2'))
 
 /** An Owner with one Branch never needs to know the word. */
 async function expectNoBranch(page: Page) {

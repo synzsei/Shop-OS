@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { currentStoreActor } from '@/app/current-store-actor'
+import { StoreScreen } from '@/app/store-screen'
 import { Button } from '@/components/button'
 import { pesosToRead, pesosToType } from '@/money'
 import { appDeps } from '@/server/app-deps'
@@ -7,7 +8,6 @@ import { viewProduct } from '@/server/operations'
 import { getText, timeToRead } from '@/text'
 import { editProductAction, setProductHiddenAction } from '../actions'
 import { ProductForm } from '../product-form'
-import { ProductScreen } from '../product-screen'
 
 export default async function ProductPage({ params }: PageProps<'/products/[productId]'>) {
   const { productId } = await params
@@ -24,7 +24,7 @@ export default async function ProductPage({ params }: PageProps<'/products/[prod
     price: pesosToType(unit.priceCentavos),
   }
   return (
-    <ProductScreen title={product.name} back={{ href: '/products', words: text.product.back }}>
+    <StoreScreen title={product.name} back={{ href: '/products', words: text.product.back }}>
       <ProductForm
         text={text.productForm}
         action={editProductAction.bind(null, product.id, unit.priceCentavos)}
@@ -52,6 +52,6 @@ export default async function ProductPage({ params }: PageProps<'/products/[prod
           </li>
         ))}
       </ul>
-    </ProductScreen>
+    </StoreScreen>
   )
 }

@@ -1,14 +1,14 @@
 import Form from 'next/form'
 import Link from 'next/link'
 import { currentStoreActor } from '@/app/current-store-actor'
+import { StoreScreen } from '@/app/store-screen'
 import { Button, ButtonLink } from '@/components/button'
 import { Field } from '@/components/form'
+import { ProductLine } from '@/components/product-line'
 import { TextLink } from '@/components/text-link'
-import { pesosToRead } from '@/money'
 import { appDeps } from '@/server/app-deps'
 import { findProducts } from '@/server/operations'
 import { getText } from '@/text'
-import { ProductScreen } from './product-screen'
 
 export default async function ProductsPage({ searchParams }: PageProps<'/products'>) {
   const params = await searchParams
@@ -21,7 +21,7 @@ export default async function ProductsPage({ searchParams }: PageProps<'/product
     ? search ? text.noneHiddenFound : text.noneHidden
     : search ? text.noneFound : text.none
   return (
-    <ProductScreen title={hidden ? text.hiddenTitle : text.title} back={{ href: '/', words: text.back }}>
+    <StoreScreen title={hidden ? text.hiddenTitle : text.title} back={{ href: '/', words: text.back }}>
       {!hidden && (
         <ButtonLink look="main" href="/products/new">
           {text.add}
@@ -48,18 +48,8 @@ export default async function ProductsPage({ searchParams }: PageProps<'/product
       <ul className="divide-line/40 mt-4 divide-y">
         {products.map((product) => (
           <li key={product.id}>
-            <Link href={`/products/${product.id}`} className="flex items-baseline justify-between gap-4 py-3">
-              <span className="wrap-anywhere">
-                <span className="text-lg font-semibold">{product.name}</span>
-                {product.category && <span className="text-ink-soft block text-sm">{product.category}</span>}
-              </span>
-              <span className="text-right text-lg tabular-nums">
-                {product.sellingUnits.map((unit) => (
-                  <span key={unit.id} className="block">
-                    {pesosToRead(unit.priceCentavos)}
-                  </span>
-                ))}
-              </span>
+            <Link href={`/products/${product.id}`}>
+              <ProductLine product={product} />
             </Link>
           </li>
         ))}
@@ -68,6 +58,6 @@ export default async function ProductsPage({ searchParams }: PageProps<'/product
       <div className="mt-8">
         <TextLink href={hidden ? '/products' : '/products?hidden=yes'}>{hidden ? text.toSold : text.toHidden}</TextLink>
       </div>
-    </ProductScreen>
+    </StoreScreen>
   )
 }

@@ -21,6 +21,11 @@ export async function enterAsPerson(tx: Tx, userId: string) {
   await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`)
 }
 
+/** Until a Store is entered, lets a transaction see the one Device that holds this credential, and nothing more. */
+export async function enterAsDevice(tx: Tx, credentialHash: string) {
+  await tx.execute(sql`select set_config('app.device_credential_hash', ${credentialHash}, true)`)
+}
+
 export function inStore<T>(db: Db, storeId: string, work: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await enterStore(tx, storeId)

@@ -6,7 +6,7 @@ const looks = {
   quiet: 'border-board text-board h-12 border-2 bg-white',
 }
 
-type Look = { look: keyof typeof looks }
+export type Look = { look: keyof typeof looks }
 
 export function Button({ look, ...button }: Look & Omit<ComponentProps<'button'>, 'className'>) {
   return (

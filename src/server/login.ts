@@ -10,9 +10,10 @@ export type Login = {
   storeActor: StoreActor | null
 }
 
-/** A person acting in the Store their session is in. The only source of the current Store. */
+/** A person acting in the Store their session is in. Only this and a `DeviceActor` can say which Store is current. */
 export type StoreActor = {
   userId: string
+  sessionId: string
   storeId: string
   role: (typeof member.$inferSelect)['role']
 }
@@ -34,5 +35,5 @@ export async function loginFrom({ auth, db }: Pick<Deps, 'auth' | 'db'>, headers
   // A session that has not chosen a Store, or has lost its place there, is in the first one the person joined.
   const membership = memberships.find(({ storeId }) => storeId === chosenStoreId) ?? memberships[0]
 
-  return { userId, sessionId, storeActor: membership ? { userId, ...membership } : null }
+  return { userId, sessionId, storeActor: membership ? { userId, sessionId, ...membership } : null }
 }

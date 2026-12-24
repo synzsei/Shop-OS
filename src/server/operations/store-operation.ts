@@ -1,16 +1,23 @@
 import { inStore, type Tx } from '@/db/client'
 import type { Deps } from '../deps'
+import type { DeviceActor } from '../device'
 import type { StoreActor } from '../login'
 
-type StoreContext = { tx: Tx; actor: StoreActor; now: Date }
+type StoreContext<Actor> = { tx: Tx; actor: Actor; now: Date }
+
+function operationFor<Actor extends { storeId: string }>() {
+  return <Input extends unknown[], Result>(
+    work: (context: StoreContext<Actor>, ...input: Input) => Promise<Result>,
+  ) =>
+    ({ db, now }: Deps, actor: Actor, ...input: Input): Promise<Result> =>
+      inStore(db, actor.storeId, (tx) => work({ tx, actor, now: now() }, ...input))
+}
 
 /**
  * Wraps the work of an operation that belongs to a Store, so that it always runs in a transaction with the
  * actor's Store set.
  */
-export function storeOperation<Input extends unknown[], Result>(
-  work: (context: StoreContext, ...input: Input) => Promise<Result>,
-) {
-  return ({ db, now }: Deps, actor: StoreActor, ...input: Input): Promise<Result> =>
-    inStore(db, actor.storeId, (tx) => work({ tx, actor, now: now() }, ...input))
-}
+export const storeOperation = operationFor<StoreActor>()
+
+/** The same for counter work, which is all that a registered Device may do. Nothing it returns may have a cost in it. */
+export const deviceOperation = operationFor<DeviceActor>()

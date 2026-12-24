@@ -29,7 +29,9 @@ export function CreateStoreForm({ text, signOutText }: {
         <FormError>{error && text.errors[error]}</FormError>
         <SubmitButton busy={busy}>{text.submit}</SubmitButton>
       </form>
-      <SignOutButton text={signOutText} />
+      <div className="mt-10">
+        <SignOutButton text={signOutText} />
+      </div>
     </Screen>
   )
 }

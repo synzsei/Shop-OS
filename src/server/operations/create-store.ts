@@ -4,11 +4,10 @@ import { enterAsPerson, enterStore } from '@/db/client'
 import { branch, member, session, store, user } from '@/db/schema'
 import type { Deps } from '../deps'
 import type { Login } from '../login'
-
-const longestName = 100
+import { type NameError, parseName } from './name-input'
 
 export type CreateStoreResult = { ok: true } | { ok: false; error: CreateStoreError }
-export type CreateStoreError = 'name-missing' | 'name-too-long' | 'already-has-store'
+export type CreateStoreError = NameError | 'already-has-store'
 
 /** Creates a Store with its first Branch, makes the person its Owner and puts their session in it. */
 export async function createStore(
@@ -16,9 +15,9 @@ export async function createStore(
   login: Login,
   input: { name: string },
 ): Promise<CreateStoreResult> {
-  const name = input.name.trim()
-  if (!name) return { ok: false, error: 'name-missing' }
-  if (name.length > longestName) return { ok: false, error: 'name-too-long' }
+  const named = parseName(input.name)
+  if (!named.ok) return named
+  const { name } = named
 
   const storeId = randomUUID()
   const createdAt = now()

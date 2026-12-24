@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { inStore, type Tx } from '@/db/client'
 import * as schema from '@/db/schema'
 import type { Deps } from '@/server/deps'
+import { deviceCookieName, deviceFrom } from '@/server/device'
 import type { StoreActor } from '@/server/login'
 import * as operations from '@/server/operations'
 import { browserOn, newEmail, newOwner, newOwnerWithRecords, serverAt, signedInLogin } from './support'
@@ -28,9 +29,21 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     const input = { ...newDetails, productId: b.productId, shownPriceCentavos: 5400, storeId: b.actor.storeId }
     return operations.editProduct(deps, a.actor, input)
   },
+  fetchCatalogue: (a, b) => {
+    const input = { have: null, storeId: b.actor.storeId, deviceId: b.device.deviceId }
+    return operations.fetchCatalogue(deps, a.device, input)
+  },
   findProducts: (a, b) => {
     const input = { search: '', hidden: false, storeId: b.actor.storeId }
     return operations.findProducts(deps, a.actor, input)
+  },
+  listDevices: (a, b) => {
+    const listDevices = operations.listDevices as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>
+    return listDevices(deps, a.actor, { storeId: b.actor.storeId })
+  },
+  registerDevice: (a, b) => {
+    const input = { name: 'Changed', id: b.device.deviceId, storeId: b.actor.storeId, prefix: b.device.prefix }
+    return operations.registerDevice(deps, a.actor, input)
   },
   setProductHidden: (a, b) => {
     const input = { productId: b.productId, hidden: true, storeId: b.actor.storeId }
@@ -141,6 +154,19 @@ describe('the session naming a Store', () => {
   })
 })
 
+describe('a Device', () => {
+  test('is in the Store that registered it, whatever else the request says', async () => {
+    const { a, b } = await twoStores()
+
+    const headers = new Headers({
+      cookie: `${deviceCookieName}=${a.deviceCredential}; storeId=${b.actor.storeId}`,
+      'x-store-id': b.actor.storeId,
+    })
+
+    expect(await deviceFrom(deps, headers)).toEqual(a.device)
+  })
+})
+
 describe('tables', () => {
   test.each(storeTables)('%s is separated by row-level security', async (table) => {
     const { rows } = await deps.db.execute(sql`
@@ -189,14 +215,15 @@ describe('tables', () => {
   })
 
   test.each([
-    ['selling_unit', 'product_id', 'product'],
-    ['price_change', 'selling_unit_id', 'selling_unit'],
-  ])("%s cannot point its %s into another Store", async (table, column, target) => {
+    ['selling_unit', 'product_id', 'product', {}],
+    ['price_change', 'selling_unit_id', 'selling_unit', {}],
+    ['device', 'branch_id', 'branch', { prefix: 'NEW', credential_hash: 'new' }],
+  ])("%s cannot point its %s into another Store", async (table, column, target, unique) => {
     const { a, b } = await twoStores()
     const own = (await everythingIn(a.actor.storeId))[table]?.[0] as object
     const theirs = (await everythingIn(b.actor.storeId))[target]?.[0] as { id: string }
 
-    const insert = inStore(deps.db, a.actor.storeId, (tx) => insertCopy(tx, table, { ...own, [column]: theirs.id }))
+    const insert = inStore(deps.db, a.actor.storeId, (tx) => insertCopy(tx, table, { ...own, ...unique, [column]: theirs.id }))
 
     await expect(insert).rejects.toMatchObject({
       cause: { message: expect.stringContaining('violates foreign key constraint') },

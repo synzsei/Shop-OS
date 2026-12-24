@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { connect } from '@/db/client'
 import { createAuth } from './auth'
 import type { Deps } from './deps'
+import { deviceFrom } from './device'
 import { loginFrom } from './login'
 
 function fromEnv(name: string) {
@@ -25,3 +26,4 @@ export function appDeps(): Deps {
 }
 
 export const currentLogin = cache(async () => loginFrom(appDeps(), await headers()))
+export const currentDevice = cache(async () => deviceFrom(appDeps(), await headers()))

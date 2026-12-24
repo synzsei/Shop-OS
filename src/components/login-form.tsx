@@ -2,8 +2,9 @@
 
 import { type FormEvent, useState } from 'react'
 import type { Text } from '@/text'
-import { authRequest, startAfreshAt } from './auth-request'
+import { authRequest } from './auth-request'
 import { Field, FormError, SubmitButton } from './form'
+import { startAfreshAt } from './start-afresh'
 
 type LoginText = Text['loginForm']
 

@@ -75,7 +75,7 @@ A completed exchange of goods with a customer, counted in full on the day it hap
 _Avoid_: Transaction, order, receipt, invoice
 
 **Void**:
-The cancellation of a whole **Sale** within the **Shift** that made it, for a sale that should never have been recorded.
+The cancellation of a whole **Sale**, **Credit Payment**, **Cash In** or **Cash Out** within the **Shift** that recorded it, because it should never have been recorded.
 _Avoid_: Delete, cancel
 
 **Refund**:
@@ -83,7 +83,7 @@ The return of some or all goods from an earlier **Sale**, with value given back 
 _Avoid_: Void, reversal
 
 **Correction**:
-A later entry that reverses something recorded by mistake after its **Shift** has closed. No cash moves and the closed Shift stays as it was.
+A later entry that reverses the whole of something recorded by mistake, once a **Void** is no longer possible or never was, as with a **Stock-In**. No cash moves and any closed **Shift** stays as it was.
 _Avoid_: Edit, adjustment, late void
 
 **Sale Number**:

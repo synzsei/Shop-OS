@@ -9,3 +9,4 @@ The device creates each sale's ID and timestamp and runs the cart on a local cop
 - The server never refuses a sale from a registered device. An old price, an exceeded credit limit or missing stock puts the sale on the Needs Review list instead of rejecting it.
 - Everything a removed device sends is held outside the totals until the Owner accepts or rejects it. The sale time cannot be trusted to tell honest sales from a thief's, because the device's clock can be changed.
 - A device may sell offline for up to 7 days, warning from day 3. After that new sales stop, but saved sales are never deleted.
+- Only counter work is available offline: Sales, Quick Items, Credit Payments, Voids, Cash In and Out, and opening or closing Shifts. Refunds, Corrections, Stock-Ins, Stock Counts and catalogue changes need internet, so that two offline devices cannot refund the same Sale twice.

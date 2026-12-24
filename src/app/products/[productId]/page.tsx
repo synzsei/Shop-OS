@@ -4,8 +4,7 @@ import { Button } from '@/components/button'
 import { pesosToRead, pesosToType } from '@/money'
 import { appDeps } from '@/server/app-deps'
 import { viewProduct } from '@/server/operations'
-import { getText } from '@/text'
-import { timeToRead } from '@/time'
+import { getText, timeToRead } from '@/text'
 import { editProductAction, setProductHiddenAction } from '../actions'
 import { ProductForm } from '../product-form'
 import { ProductScreen } from '../product-screen'
@@ -26,7 +25,11 @@ export default async function ProductPage({ params }: PageProps<'/products/[prod
   }
   return (
     <ProductScreen title={product.name} back={{ href: '/products', words: text.product.back }}>
-      <ProductForm text={text.productForm} action={editProductAction.bind(null, product.id)} saved={saved} />
+      <ProductForm
+        text={text.productForm}
+        action={editProductAction.bind(null, product.id, unit.priceCentavos)}
+        saved={saved}
+      />
 
       <form action={setProductHiddenAction.bind(null, product.id, !product.hidden)} className="mt-10 space-y-3">
         <p className="text-ink-soft">{product.hidden ? text.product.showNote : text.product.hideNote}</p>

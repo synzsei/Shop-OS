@@ -34,11 +34,12 @@ export async function addProductAction(_previous: ProductFormState, form: FormDa
 
 export async function editProductAction(
   productId: string,
+  shownPriceCentavos: number,
   _previous: ProductFormState,
   form: FormData,
 ): Promise<ProductFormState> {
   const typed = typedIn(form)
-  const edited = await editProduct(appDeps(), await currentStoreActor(), { ...typed, productId })
+  const edited = await editProduct(appDeps(), await currentStoreActor(), { ...typed, productId, shownPriceCentavos })
   if (edited.ok) backToProducts()
   if (edited.error === 'no-such-product') notFound()
   return { error: edited.error, typed }

@@ -183,7 +183,7 @@ export const product = pgTable(
       .references(() => store.id),
     name: text().notNull(),
     category: text(),
-    /** What the Owner says one smallest unit costs. Null is unknown, never free. */
+    /** What the Owner says one smallest unit costs. Null is unknown, never free. Not yet an Average Cost (ADR-0005). */
     costCentavos: centavos(),
     /** A Product is hidden and never deleted, so that what refers to it stays whole. */
     hiddenAt: at(),

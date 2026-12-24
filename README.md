@@ -23,7 +23,7 @@ The app connects as `shop_os_app`, a role that cannot bypass row-level security.
 | `npm run typecheck` | Types |
 | `npm run lint` | Lint, including that no screen has words of its own |
 | `npm test` | Server operations, against real Postgres as `shop_os_app` |
-| `npm run test:browser` | The browser test, against a production build |
+| `npm run test:browser` | The browser tests, against a production build |
 
 Both kinds of test drop and recreate their own databases, `shop_os_test` and `shop_os_browser_test`, on the Postgres at `TEST_POSTGRES_URL`. It defaults to `postgres://postgres:postgres@localhost:5432/postgres`.
 

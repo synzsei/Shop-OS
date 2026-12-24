@@ -1,16 +1,22 @@
 import { eq } from 'drizzle-orm'
 import { priceChange, product, sellingUnit } from '@/db/schema'
 import { isId } from './is-id'
-import { type ProductInput, type ProductInputError, readProduct } from './product-input'
+import { type ProductInput, type ProductInputError, parseProductInput } from './product-input'
 import { storeOperation } from './store-operation'
 
 export type EditProductResult = { ok: true } | { ok: false; error: ProductInputError | 'no-such-product' }
 
+type EditProductInput = ProductInput & {
+  productId: string
+  /** The price on screen when the person began. Sending it back unchanged is not a decision about the price. */
+  shownPriceCentavos: number
+}
+
 /** Replaces a Product's details. A new price goes into the history, with the one it replaced. */
 export const editProduct = storeOperation(
-  async ({ tx, actor, now }, { productId, ...input }: ProductInput & { productId: string }): Promise<EditProductResult> => {
+  async ({ tx, actor, now }, { productId, shownPriceCentavos, ...input }: EditProductInput): Promise<EditProductResult> => {
     if (!isId(productId)) return { ok: false, error: 'no-such-product' }
-    const read = readProduct(input)
+    const read = parseProductInput(input)
     if (!read.ok) return read
     const { priceCentavos, ...details } = read.details
 
@@ -23,7 +29,7 @@ export const editProduct = storeOperation(
     if (!unit) return { ok: false, error: 'no-such-product' }
 
     await tx.update(product).set(details).where(eq(product.id, productId))
-    if (priceCentavos === unit.priceCentavos) return { ok: true }
+    if (priceCentavos === shownPriceCentavos || priceCentavos === unit.priceCentavos) return { ok: true }
 
     await tx.update(sellingUnit).set({ priceCentavos }).where(eq(sellingUnit.id, unit.id))
     await tx.insert(priceChange).values({

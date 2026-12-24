@@ -14,7 +14,7 @@ export type ProductInputError =
 
 type ProductDetails = { name: string; category: string | null; costCentavos: number | null; priceCentavos: number }
 
-export function readProduct(
+export function parseProductInput(
   input: ProductInput,
 ): { ok: true; details: ProductDetails } | { ok: false; error: ProductInputError } {
   const name = input.name.trim()

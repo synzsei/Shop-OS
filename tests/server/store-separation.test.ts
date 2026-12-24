@@ -25,7 +25,7 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     return operations.createStore(deps, await signedInLogin(browser), input)
   },
   editProduct: (a, b) => {
-    const input = { ...newDetails, productId: b.productId, storeId: b.actor.storeId }
+    const input = { ...newDetails, productId: b.productId, shownPriceCentavos: 5400, storeId: b.actor.storeId }
     return operations.editProduct(deps, a.actor, input)
   },
   findProducts: (a, b) => {

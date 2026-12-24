@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { expect, test } from 'vitest'
 import { addProduct, editProduct, findProducts, setProductHidden, viewProduct } from '@/server/operations'
-import { newOwner, serverAt } from './support'
+import { addedProduct, newOwner, serverAt } from './support'
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
 
@@ -10,11 +10,9 @@ const sardines = { name: 'Sardines 155g', category: 'Canned goods', cost: '21.75
 test('an Owner adds a Product, which starts with one Selling Unit', async () => {
   const { actor } = await newOwner(deps, 'Aling Nena Store')
 
-  const added = await addProduct(deps, actor, { ...sardines, name: '  Sardines 155g ', category: ' Canned goods ' })
-
-  if (!added.ok) throw new Error(added.error)
-  expect(await viewProduct(deps, actor, { productId: added.productId })).toEqual({
-    id: added.productId,
+  const productId = await addedProduct(deps, actor, { ...sardines, name: '  Sardines 155g ', category: ' Canned goods ' })
+  expect(await viewProduct(deps, actor, { productId })).toEqual({
+    id: productId,
     name: 'Sardines 155g',
     category: 'Canned goods',
     costCentavos: 2175,
@@ -38,10 +36,8 @@ test.each([
 ])('an amount typed as %j is kept as exactly %i centavos', async (typed, centavos) => {
   const { actor } = await newOwner(deps, 'Aling Nena Store')
 
-  const added = await addProduct(deps, actor, { ...sardines, cost: typed, price: typed })
-
-  if (!added.ok) throw new Error(added.error)
-  expect(await viewProduct(deps, actor, { productId: added.productId })).toMatchObject({
+  const productId = await addedProduct(deps, actor, { ...sardines, cost: typed, price: typed })
+  expect(await viewProduct(deps, actor, { productId })).toMatchObject({
     costCentavos: centavos,
     sellingUnits: [{ priceCentavos: centavos }],
   })
@@ -68,10 +64,8 @@ test.each([
 test('a Product can be saved without a cost or a category, which stay unknown', async () => {
   const { actor } = await newOwner(deps, 'Aling Nena Store')
 
-  const added = await addProduct(deps, actor, { ...sardines, cost: '', category: ' ' })
-
-  if (!added.ok) throw new Error(added.error)
-  expect(await viewProduct(deps, actor, { productId: added.productId })).toMatchObject({
+  const productId = await addedProduct(deps, actor, { ...sardines, cost: '', category: ' ' })
+  expect(await viewProduct(deps, actor, { productId })).toMatchObject({
     costCentavos: null,
     category: null,
   })
@@ -79,14 +73,12 @@ test('a Product can be saved without a cost or a category, which stay unknown', 
 
 test('every price change keeps the old price, who changed it and when, latest first', async () => {
   const { actor, email } = await newOwner(deps, 'Aling Nena Store')
-  const added = await addProduct(deps, actor, sardines)
-  if (!added.ok) throw new Error(added.error)
-  const { productId } = added
+  const productId = await addedProduct(deps, actor, sardines)
 
   const nextDay = serverAt('2027-01-16T09:30:00+08:00')
   const nextWeek = serverAt('2027-01-22T17:45:00+08:00')
-  expect(await editProduct(nextDay, actor, { ...sardines, productId, price: '26.50' })).toEqual({ ok: true })
-  expect(await editProduct(nextWeek, actor, { ...sardines, productId, price: '24' })).toEqual({ ok: true })
+  expect(await editProduct(nextDay, actor, { ...sardines, productId, shownPriceCentavos: 2500, price: '26.50' })).toEqual({ ok: true })
+  expect(await editProduct(nextWeek, actor, { ...sardines, productId, shownPriceCentavos: 2650, price: '24' })).toEqual({ ok: true })
 
   expect(await viewProduct(deps, actor, { productId })).toMatchObject({
     sellingUnits: [{ priceCentavos: 2400 }],
@@ -109,11 +101,16 @@ test('every price change keeps the old price, who changed it and when, latest fi
 
 test('editing a Product without changing its price adds nothing to the price history', async () => {
   const { actor } = await newOwner(deps, 'Aling Nena Store')
-  const added = await addProduct(deps, actor, sardines)
-  if (!added.ok) throw new Error(added.error)
-  const { productId } = added
+  const productId = await addedProduct(deps, actor, sardines)
 
-  await editProduct(deps, actor, { productId, name: 'Sardines in oil', category: 'Fish', cost: '', price: '25.00' })
+  await editProduct(deps, actor, {
+    productId,
+    shownPriceCentavos: 2500,
+    name: 'Sardines in oil',
+    category: 'Fish',
+    cost: '',
+    price: '25.00',
+  })
 
   expect(await viewProduct(deps, actor, { productId })).toMatchObject({
     name: 'Sardines in oil',
@@ -124,14 +121,33 @@ test('editing a Product without changing its price adds nothing to the price his
   })
 })
 
+test('saving a form opened before a price change leaves the newer price alone', async () => {
+  const { actor } = await newOwner(deps, 'Aling Nena Store')
+  const productId = await addedProduct(deps, actor, sardines)
+  await editProduct(deps, actor, { ...sardines, productId, shownPriceCentavos: 2500, price: '27' })
+
+  await editProduct(deps, actor, { ...sardines, productId, shownPriceCentavos: 2500, category: 'Fish' })
+
+  expect(await viewProduct(deps, actor, { productId })).toMatchObject({
+    category: 'Fish',
+    sellingUnits: [{ priceCentavos: 2700 }],
+    priceChanges: [{ oldPriceCentavos: 2500, newPriceCentavos: 2700 }],
+  })
+})
+
 test('a refused edit changes nothing', async () => {
   const { actor } = await newOwner(deps, 'Aling Nena Store')
-  const added = await addProduct(deps, actor, sardines)
-  if (!added.ok) throw new Error(added.error)
-  const { productId } = added
+  const productId = await addedProduct(deps, actor, sardines)
   const before = await viewProduct(deps, actor, { productId })
 
-  const refused = await editProduct(deps, actor, { productId, name: 'Changed', category: '', cost: '', price: 'free' })
+  const refused = await editProduct(deps, actor, {
+    productId,
+    shownPriceCentavos: 2500,
+    name: 'Changed',
+    category: '',
+    cost: '',
+    price: 'free',
+  })
 
   expect(refused).toEqual({ ok: false, error: 'price-unreadable' })
   expect(await viewProduct(deps, actor, { productId })).toEqual(before)
@@ -139,15 +155,13 @@ test('a refused edit changes nothing', async () => {
 
 test('two price changes at once both keep the price they really replaced', async () => {
   const { actor } = await newOwner(deps, 'Aling Nena Store')
-  const added = await addProduct(deps, actor, sardines)
-  if (!added.ok) throw new Error(added.error)
-  const { productId } = added
+  const productId = await addedProduct(deps, actor, sardines)
   // Connections opened beforehand, or the first change would finish while the second is still connecting.
   await Promise.all(Array.from({ length: 4 }, () => deps.db.execute(sql`select pg_sleep(0.05)`)))
 
   await Promise.all([
-    editProduct(deps, actor, { ...sardines, productId, price: '26' }),
-    editProduct(deps, actor, { ...sardines, productId, price: '27' }),
+    editProduct(deps, actor, { ...sardines, productId, shownPriceCentavos: 2500, price: '26' }),
+    editProduct(deps, actor, { ...sardines, productId, shownPriceCentavos: 2500, price: '27' }),
   ])
 
   const product = await viewProduct(deps, actor, { productId })
@@ -162,15 +176,13 @@ test.each(['00000000-0000-4000-8000-000000000000', 'not-an-id'])('there is no Pr
   const { actor } = await newOwner(deps, 'Aling Nena Store')
 
   expect(await viewProduct(deps, actor, { productId })).toBeNull()
-  expect(await editProduct(deps, actor, { ...sardines, productId })).toEqual({ ok: false, error: 'no-such-product' })
+  expect(await editProduct(deps, actor, { ...sardines, productId, shownPriceCentavos: 2500 })).toEqual({ ok: false, error: 'no-such-product' })
   expect(await setProductHidden(deps, actor, { productId, hidden: true })).toEqual({ ok: false, error: 'no-such-product' })
 })
 
 test('hiding a Product takes it out of what is sold but keeps it, and it can be shown again', async () => {
   const { actor } = await newOwner(deps, 'Aling Nena Store')
-  const added = await addProduct(deps, actor, sardines)
-  if (!added.ok) throw new Error(added.error)
-  const { productId } = added
+  const productId = await addedProduct(deps, actor, sardines)
   const names = async (hidden: boolean) =>
     (await findProducts(deps, actor, { search: '', hidden })).products.map(({ name }) => name)
 

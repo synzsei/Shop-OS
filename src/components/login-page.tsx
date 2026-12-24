@@ -1,10 +1,10 @@
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { currentLogin } from '@/server/app-deps'
 import { getText } from '@/text'
 import { LoginForm } from './login-form'
 import { Screen } from './screen'
 import { Signboard } from './signboard'
+import { TextLink } from './text-link'
 
 const pages = {
   'sign-up': { words: 'signUp', other: '/sign-in' },
@@ -22,9 +22,7 @@ export async function LoginPage({ mode }: { mode: keyof typeof pages }) {
       <LoginForm mode={mode} submit={page.submit} text={text.loginForm} />
       <p className="mt-6">
         {page.instead}{' '}
-        <Link href={other} className="text-board inline-block py-2 font-semibold underline">
-          {page.insteadLink}
-        </Link>
+        <TextLink href={other}>{page.insteadLink}</TextLink>
       </p>
     </Screen>
   )

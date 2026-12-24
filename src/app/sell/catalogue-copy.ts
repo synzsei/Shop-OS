@@ -18,9 +18,9 @@ async function refresh(database: DeviceDatabase): Promise<boolean> {
     if ((await database.queue.count()) === 0) await database.markInTouch()
     if (!fetched.changed) return true
 
-    const { version, storeName, offlineLimitDays, products, leftOff } = fetched
+    const { version, storeName, offlineLimitDays, people, products, leftOff } = fetched
     await database.transaction('rw', database.catalogue, database.leftOff, async () => {
-      await database.catalogue.put({ version, storeName, offlineLimitDays, products }, onlyOne)
+      await database.catalogue.put({ version, storeName, offlineLimitDays, people, products }, onlyOne)
       // What the Device kept itself is never behind. Only one that lost it learns something here.
       const kept = await database.leftOff.get(onlyOne)
       const lastNumber = Math.max(kept?.lastNumber ?? 0, leftOff.lastNumber)

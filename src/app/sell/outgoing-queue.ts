@@ -1,31 +1,46 @@
+import type { Table } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useState } from 'react'
 import { useRegularly } from '@/app/use-regularly'
-import type { EntryResult, SaleEntry } from '@/server/operations'
+import type { Entry, EntryResult, LeftOff, SaleEntry } from '@/server/operations'
 import { askServer } from './ask-server'
 import { type DeviceDatabase, onlyOne } from './device-database'
 
 /** Few enough to get through on a poor connection. */
 const mostSentAtOnce = 100
 
+type NewEntry = Entry extends infer Kind ? (Kind extends Entry ? Omit<Kind, 'id'> : never) : never
+
 /**
- * Records a Sale on the Device and puts it in the queue, all at once or not at all. This is the only way a Sale is
- * recorded, with or without internet (ADR-0002). Returns its number. Fails if the Device no longer knows how far it had
- * got, because another tab registered it for another Store or the browser cleared what it kept.
+ * Records something on the Device and puts it in the queue, together with whatever else the work changes, all at once or
+ * not at all. Anything a Device records goes through here, with or without internet (ADR-0002). Fails if the Device no
+ * longer knows how far it had got, because another tab registered it for another Store or the browser cleared what it
+ * kept. Nothing would then send what is recorded.
  */
-async function recordSale(
+export function recordWith<Result>(
   database: DeviceDatabase,
-  sale: Pick<SaleEntry, 'lines' | 'cashReceivedCentavos'>,
-): Promise<number> {
-  return database.transaction('rw', database.leftOff, database.queue, async () => {
+  alsoChanged: Table[],
+  work: (leftOff: LeftOff, record: (entry: NewEntry) => Promise<unknown>) => Promise<Result>,
+): Promise<Result> {
+  return database.transaction('rw', [database.leftOff, database.queue, ...alsoChanged], async () => {
     const leftOff = await database.leftOff.get(onlyOne)
     if (!leftOff) throw new Error('This Device does not know its last Sale Number')
+    return work(leftOff, (entry) => database.queue.add({ entry: { ...entry, id: crypto.randomUUID() } }))
+  })
+}
+
+/** Records a Sale and returns its number. */
+async function recordSale(
+  database: DeviceDatabase,
+  sale: Pick<SaleEntry, 'soldBy' | 'lines' | 'cashReceivedCentavos'>,
+): Promise<number> {
+  return recordWith(database, [], async (leftOff, record) => {
     const soldAt = new Date().toISOString()
     const number = leftOff.lastNumber + 1
     // A Shift opens by itself with the first Sale.
     const shift = leftOff.shift ?? { id: crypto.randomUUID(), openedAt: soldAt }
     await database.leftOff.put({ lastNumber: number, shift }, onlyOne)
-    await database.queue.add({ entry: { kind: 'sale', id: crypto.randomUUID(), number, soldAt, shift, ...sale } })
+    await record({ kind: 'sale', number, soldAt, shift, ...sale })
     return number
   })
 }
@@ -54,9 +69,12 @@ async function sendWaiting(database: DeviceDatabase): Promise<boolean> {
   }
 }
 
+/** How much has not been sent yet. Not everything is a Sale. */
+export type HowMuchWaiting = { sales: number; all: number }
+
 /**
- * Sends what is waiting for as long as the screen is open. Returns how many entries that is, or undefined for the moment
- * before it is known, whether they got through the last time, and how to record a Sale, which is then sent at once.
+ * Sends what is waiting for as long as the screen is open. Returns how much that is, or undefined for the moment before
+ * it is known, whether they got through the last time, and how to record a Sale, which is then sent at once.
  */
 export function useOutgoingQueue(database: DeviceDatabase) {
   // Otherwise the browser may clear Sales that are still waiting when the phone runs short of space.
@@ -65,7 +83,13 @@ export function useOutgoingQueue(database: DeviceDatabase) {
   const [gotThrough, setGotThrough] = useState(true)
   const sendNow = useRegularly(useCallback(async () => setGotThrough(await sendWaiting(database)), [database]))
   return {
-    waiting: useLiveQuery(() => database.queue.count(), [database]),
+    waiting: useLiveQuery(
+      async (): Promise<HowMuchWaiting> => ({
+        sales: await database.queue.where('entry.kind').equals('sale').count(),
+        all: await database.queue.count(),
+      }),
+      [database],
+    ),
     gotThrough,
     sendNow,
     async recordSale(sale: Parameters<typeof recordSale>[1]) {

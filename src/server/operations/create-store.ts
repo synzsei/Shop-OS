@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { enterAsPerson, enterStore } from '@/db/client'
-import { branch, member, session, store, user } from '@/db/schema'
+import { branch, member, person, session, store, user } from '@/db/schema'
 import type { Deps } from '../deps'
 import type { Login } from '../login'
 import { type NameError, parseName } from './name-input'
@@ -32,6 +32,7 @@ export async function createStore(
     await enterStore(tx, storeId)
     await tx.insert(store).values({ id: storeId, name, slug: storeId, createdAt })
     await tx.insert(member).values({ storeId, userId: login.userId, role: 'owner', createdAt })
+    await tx.insert(person).values({ storeId, userId: login.userId, createdAt })
     await tx.insert(branch).values({ storeId, createdAt })
     await tx.update(session).set({ activeStoreId: storeId }).where(eq(session.id, login.sessionId))
     return { ok: true }

@@ -15,6 +15,14 @@ export function Field({ label, hint, ...input }: Labelled & ComponentProps<'inpu
   )
 }
 
+/**
+ * Where a PIN is typed at a counter. It is hidden from whoever is watching, but it is no password to the browser, which
+ * would offer to remember it and then fill it in for anyone.
+ */
+export function PinField(input: Labelled & Omit<ComponentProps<'input'>, 'className'>) {
+  return <Field inputMode="numeric" autoComplete="off" className={`${box} [-webkit-text-security:disc]`} {...input} />
+}
+
 /** A choice from a short list. Its options are the children. */
 export function SelectField({ label, hint, ...select }: Labelled & ComponentProps<'select'>) {
   return (

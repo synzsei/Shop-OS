@@ -1,11 +1,14 @@
 import Dexie, { type Table } from 'dexie'
-import type { Catalogue, LeftOff, SaleEntry } from '@/server/operations'
+import type { Catalogue, Entry, LeftOff } from '@/server/operations'
 
 /** There is only ever one of some records, and it is kept under this key. */
 export const onlyOne = 'current'
 
 /** Something this Device recorded that the server has not yet confirmed. */
-export type Waiting = { place: number; entry: SaleEntry }
+export type Waiting = { place: number; entry: Entry }
+
+/** How many wrong PINs in a row this Device has seen for a person, in one round of tries at one PIN. */
+export type PinTries = { personId: string; pinId: string; round: number; wrong: number }
 
 /** What is kept on the Device. It is named after the Device, so registering again never shows an earlier Store's. */
 export class DeviceDatabase extends Dexie {
@@ -15,6 +18,8 @@ export class DeviceDatabase extends Dexie {
   declare leftOff: Table<LeftOff, typeof onlyOne>
   /** Set by `markInTouch`. */
   declare inTouch: Table<{ at: number }, typeof onlyOne>
+  /** Kept here, so that opening the app again gives nobody more tries. */
+  declare pinTries: Table<PinTries, string>
   /** The outgoing queue, in the order things were recorded. */
   declare queue: Table<Waiting, number, Omit<Waiting, 'place'>>
 
@@ -24,6 +29,7 @@ export class DeviceDatabase extends Dexie {
     this.version(1).stores({ catalogue: '' })
     this.version(2).stores({ leftOff: '', queue: '++place' })
     this.version(3).stores({ inTouch: '' })
+    this.version(4).stores({ pinTries: 'personId', queue: '++place, entry.kind' })
   }
 
   /**

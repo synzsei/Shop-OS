@@ -2,14 +2,27 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from 'vitest'
 import type { StoreActor } from '@/server/login'
 import {
+  deactivateCashier,
   editProduct,
   listSales,
+  listStaff,
   recordEntries,
   type SaleEntry,
+  renameCashier,
+  setOwnPin,
   setProductHidden,
   viewStore,
 } from '@/server/operations'
-import { addedProduct, newDevice, newOwner, readyForTwoAtOnce, saleEntry, serverAt, unitSoldBy } from './support'
+import {
+  addedCashier,
+  addedProduct,
+  newDevice,
+  newOwner,
+  readyForTwoAtOnce,
+  saleEntry,
+  serverAt,
+  unitSoldBy,
+} from './support'
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
 
@@ -67,6 +80,7 @@ test('a Sale a Device recorded is in the list the Owner sees, with both times', 
         shift: { id: entry.shift.id, openedAt: new Date(entry.shift.openedAt) },
         soldAt: new Date('2027-01-14T23:30:00Z'),
         arrivedAt: new Date('2027-01-15T01:15:00Z'),
+        soldBy: null,
         totalCentavos: 12700,
         cashReceivedCentavos: 20000,
         lines: [
@@ -135,6 +149,36 @@ test('a Sale at an old price, or of a Product hidden since, is recorded as it wa
   expect(await salesOf(owner)).toMatchObject([{ totalCentavos: 5000, lines: [{ count: 2, amountCentavos: 5000 }] }])
 })
 
+test('every Sale shows who made it, even after they are renamed or have left', async () => {
+  const { owner, email, device, sardinesUnit } = await sellingStore()
+  const [you] = await listStaff(deps, owner)
+  const ana = await addedCashier(deps, owner, { name: 'Ana', pin: '4071' })
+  const ben = await addedCashier(deps, owner, { name: 'Ben', pin: '4071' })
+  const sellers = async () => (await salesOf(owner)).map(({ soldBy }) => soldBy)
+
+  const shift = { id: randomUUID(), openedAt: '2027-01-15T07:00:00+08:00' }
+  const entries = [ben, ana, you?.id].map((soldBy, index) =>
+    saleEntry({ ...oneOf(sardinesUnit), number: index + 1, shift, soldBy }),
+  )
+  await recordEntries(deps, device, { entries })
+  expect(await sellers()).toEqual([email, 'Ana', 'Ben'])
+
+  await setOwnPin(deps, owner, { name: 'Nena', pin: '407182' })
+  await renameCashier(deps, owner, { personId: ana, name: 'Ana Cruz' })
+  await deactivateCashier(deps, owner, { personId: ben })
+  // One that Ben made before the Device heard of it.
+  await recordEntries(deps, device, { entries: [saleEntry({ ...oneOf(sardinesUnit), number: 4, shift, soldBy: ben })] })
+  expect(await sellers()).toEqual(['Ben', 'Nena', 'Ana Cruz', 'Ben'])
+})
+
+test('a Sale from before Devices knew who was selling is recorded without a seller', async () => {
+  const { owner, device, sardinesUnit } = await sellingStore()
+
+  expect(await recordEntries(deps, device, { entries: [saleEntry(oneOf(sardinesUnit))] })).toMatchObject([{ ok: true }])
+
+  expect(await salesOf(owner)).toMatchObject([{ soldBy: null }])
+})
+
 test('two Sales that a Device gave the same Sale Number are both recorded', async () => {
   const { owner, device, sardinesUnit } = await sellingStore()
 
@@ -153,6 +197,8 @@ test.each<[string, (entry: SaleEntry) => unknown]>([
   ['a number too big to keep', (entry) => ({ ...entry, number: 3_000_000_000 })],
   ['a time that is no time', (entry) => ({ ...entry, soldAt: 'yesterday' })],
   ['a time no clock shows', (entry) => ({ ...entry, soldAt: '0000-01-01T00:00:00Z' })],
+  ['a seller who is no proper ID', (entry) => ({ ...entry, soldBy: 'Ana' })],
+  ['a seller nobody knows', (entry) => ({ ...entry, soldBy: randomUUID() })],
   ['no lines', (entry) => ({ ...entry, lines: [] })],
   ['a line that is nothing', (entry) => ({ ...entry, lines: [null] })],
   ['part of a Selling Unit', (entry) => ({ ...entry, lines: entry.lines.map((line) => ({ ...line, count: 0.5 })) })],

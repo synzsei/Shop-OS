@@ -1,7 +1,13 @@
 import { eq, inArray, sql } from 'drizzle-orm'
 import { sale, saleLine, sellingUnit, shift } from '@/db/schema'
-import { mostWhole, parseSaleEntry, type SaleEntry } from './sale-entry'
+import { isPersonHere } from './person'
+import { mostWhole } from './entry-values'
+import { parsePinEntry, type PinEntry, recordPinEvent } from './pin-entry'
+import { parseSaleEntry, type SaleEntry } from './sale-entry'
 import { type DeviceContext, deviceOperation } from './store-operation'
+
+/** Anything a Device records. Each kind has its own way of being read and recorded. */
+export type Entry = SaleEntry | PinEntry
 
 export type EntryResult = { ok: true; arrivedAt: Date } | { ok: false; error: 'unreadable' }
 
@@ -18,16 +24,26 @@ export const recordEntries = deviceOperation(
 
     const results: EntryResult[] = []
     for (const sent of entries) {
-      const entry = parseSaleEntry(sent)
-      results.push(entry ? await recordSale(context, entry) : unreadable)
+      results.push(await record(context, sent))
     }
     return results
   },
 )
 
+async function record(context: DeviceContext, sent: unknown): Promise<EntryResult> {
+  const sale = parseSaleEntry(sent)
+  if (sale) return recordSale(context, sale)
+  const pin = parsePinEntry(sent)
+  if (!pin) return unreadable
+  const arrivedAt = await recordPinEvent(context, pin)
+  return arrivedAt ? { ok: true, arrivedAt } : unreadable
+}
+
 async function recordSale({ tx, actor, now }: DeviceContext, entry: SaleEntry): Promise<EntryResult> {
   const [recorded] = await tx.select({ arrivedAt: sale.arrivedAt }).from(sale).where(eq(sale.id, entry.id))
   if (recorded) return { ok: true, arrivedAt: recorded.arrivedAt }
+
+  if (entry.soldBy && !(await isPersonHere(tx, entry.soldBy))) return unreadable
 
   const { storeId, branchId, deviceId } = actor
   const units = await tx
@@ -64,6 +80,7 @@ async function recordSale({ tx, actor, now }: DeviceContext, entry: SaleEntry): 
     shiftId,
     number: entry.number,
     soldAt: new Date(entry.soldAt),
+    soldBy: entry.soldBy,
     arrivedAt: now,
     totalCentavos,
     cashReceivedCentavos: entry.cashReceivedCentavos,

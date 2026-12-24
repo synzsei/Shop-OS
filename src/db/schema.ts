@@ -202,6 +202,47 @@ export const device = pgTable(
   ],
 )
 
+/**
+ * Someone who acts at a Device. An Owner or Manager also has a login, and their name and role are kept with that. A
+ * Cashier has none, and is only a name and a PIN (ADR-0003).
+ */
+export const person = pgTable(
+  'person',
+  {
+    id: id(),
+    storeId: uuid()
+      .notNull()
+      .references(() => store.id),
+    /** Null for a Cashier. */
+    userId: uuid(),
+    /** Only a Cashier's. */
+    name: text(),
+    /** A new one for each PIN, so that nothing that happened to an earlier one counts against it. */
+    pinId: uuid(),
+    /** Made by `hashPin`. Null until an Owner or Manager chooses a PIN. */
+    pinHash: text(),
+    /** Goes up when the PIN is unlocked. Wrong tries, and the lock they lead to, only count in their round. */
+    pinRound: integer().notNull().default(0),
+    pinLockedAt: at(),
+    /** A person is deactivated and never deleted, so that what they did still shows who did it. */
+    deactivatedAt: at(),
+    createdAt: at().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'person_member_fk',
+      columns: [table.storeId, table.userId],
+      foreignColumns: [member.storeId, member.userId],
+    }),
+    unique().on(table.storeId, table.id),
+    unique().on(table.storeId, table.userId),
+    check('person_only_cashier_named_here', sql`(${table.userId} is null) = (${table.name} is not null)`),
+    check('person_pin_whole', sql`(${table.pinId} is null) = (${table.pinHash} is null)`),
+    check('person_cashier_has_pin', sql`${table.userId} is not null or ${table.pinHash} is not null`),
+    storeSeparation(table.storeId),
+  ],
+)
+
 /** Better Auth will not start without this table. The app's role has no rights on it until Managers are invited. */
 export const invitation = pgTable(
   'invitation',
@@ -339,6 +380,8 @@ export const sale = pgTable(
     number: integer().notNull(),
     /** By the Device's clock, which may be wrong. */
     soldAt: at().notNull(),
+    /** Null if it was made before Devices knew who was selling. */
+    soldBy: uuid(),
     arrivedAt: at().notNull(),
     totalCentavos: centavos().notNull(),
     /** What the buyer handed over, before change. */
@@ -356,6 +399,11 @@ export const sale = pgTable(
       name: 'sale_shift_fk',
       columns: [table.storeId, table.deviceId, table.shiftId],
       foreignColumns: [shift.storeId, shift.deviceId, shift.id],
+    }),
+    foreignKey({
+      name: 'sale_seller_fk',
+      columns: [table.storeId, table.soldBy],
+      foreignColumns: [person.storeId, person.id],
     }),
     index().on(table.storeId, table.soldAt),
     index().on(table.storeId, table.deviceId, table.number),
@@ -396,6 +444,45 @@ export const saleLine = pgTable(
   ],
 )
 
+/** Every time a PIN was locked, or unlocked by someone. Giving a new PIN ends a lock too, but is not kept here. */
+export const pinEvent = pgTable(
+  'pin_event',
+  {
+    id: uuid().notNull(),
+    storeId: uuid().notNull(),
+    personId: uuid().notNull(),
+    kind: text({ enum: ['locked', 'unlocked'] }).notNull(),
+    /** Null when an Owner did it from their own screen. */
+    deviceId: uuid(),
+    /** Who allowed the unlocking. */
+    approvedBy: uuid(),
+    /** By the Device's clock, if it was at one. */
+    happenedAt: at().notNull(),
+    arrivedAt: at().notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'pin_event_pk', columns: [table.storeId, table.id] }),
+    foreignKey({
+      name: 'pin_event_person_fk',
+      columns: [table.storeId, table.personId],
+      foreignColumns: [person.storeId, person.id],
+    }),
+    foreignKey({
+      name: 'pin_event_device_fk',
+      columns: [table.storeId, table.deviceId],
+      foreignColumns: [device.storeId, device.id],
+    }),
+    foreignKey({
+      name: 'pin_event_approver_fk',
+      columns: [table.storeId, table.approvedBy],
+      foreignColumns: [person.storeId, person.id],
+    }),
+    index().on(table.storeId, table.personId),
+    check('pin_event_unlocked_by_someone', sql`(${table.kind} = 'unlocked') = (${table.approvedBy} is not null)`),
+    storeSeparation(table.storeId),
+  ],
+)
+
 export const productRelations = relations(product, ({ many }) => ({ sellingUnits: many(sellingUnit) }))
 export const sellingUnitRelations = relations(sellingUnit, ({ one }) => ({
   product: one(product, {
@@ -403,12 +490,20 @@ export const sellingUnitRelations = relations(sellingUnit, ({ one }) => ({
     references: [product.storeId, product.id],
   }),
 }))
+export const personRelations = relations(person, ({ one }) => ({
+  login: one(user, { fields: [person.userId], references: [user.id] }),
+  membership: one(member, { fields: [person.storeId, person.userId], references: [member.storeId, member.userId] }),
+}))
+export const pinEventRelations = relations(pinEvent, ({ one }) => ({
+  approver: one(person, { fields: [pinEvent.storeId, pinEvent.approvedBy], references: [person.storeId, person.id] }),
+}))
 export const saleRelations = relations(sale, ({ one, many }) => ({
   device: one(device, { fields: [sale.storeId, sale.deviceId], references: [device.storeId, device.id] }),
   shift: one(shift, {
     fields: [sale.storeId, sale.deviceId, sale.shiftId],
     references: [shift.storeId, shift.deviceId, shift.id],
   }),
+  seller: one(person, { fields: [sale.storeId, sale.soldBy], references: [person.storeId, person.id] }),
   lines: many(saleLine),
 }))
 export const saleLineRelations = relations(saleLine, ({ one }) => ({

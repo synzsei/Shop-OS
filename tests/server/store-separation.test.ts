@@ -7,7 +7,16 @@ import type { Deps } from '@/server/deps'
 import { deviceCookieName, deviceFrom } from '@/server/device'
 import type { StoreActor } from '@/server/login'
 import * as operations from '@/server/operations'
-import { browserOn, newEmail, newOwner, newOwnerWithRecords, serverAt, signedInLogin } from './support'
+import {
+  browserOn,
+  newEmail,
+  newOwner,
+  newOwnerWithRecords,
+  pinLockedEntry,
+  pinUnlockedEntry,
+  serverAt,
+  signedInLogin,
+} from './support'
 
 /**
  * JOIN HERE. Every operation has an entry, and leaving one out is a type error. An entry has Store A do its best
@@ -15,6 +24,10 @@ import { browserOn, newEmail, newOwner, newOwnerWithRecords, serverAt, signedInL
  * It returns what A got back.
  */
 const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<unknown>> = {
+  addCashier: (a, b) => {
+    const input = { name: 'Changed', pin: '1111', personId: b.cashierId, id: b.cashierId, storeId: b.actor.storeId }
+    return operations.addCashier(deps, a.actor, input)
+  },
   addProduct: (a, b) => {
     const input = { ...newDetails, id: b.productId, productId: b.productId, storeId: b.actor.storeId }
     return operations.addProduct(deps, a.actor, input)
@@ -24,6 +37,10 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     await browser.signUp(newEmail())
     const input = { name: 'Another Store', id: b.actor.storeId, storeId: b.actor.storeId }
     return operations.createStore(deps, await signedInLogin(browser), input)
+  },
+  deactivateCashier: (a, b) => {
+    const input = { personId: b.cashierId, storeId: b.actor.storeId }
+    return operations.deactivateCashier(deps, a.actor, input)
   },
   editProduct: (a, b) => {
     const input = { ...newDetails, productId: b.productId, shownPriceCentavos: 5400, storeId: b.actor.storeId }
@@ -45,11 +62,26 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     const listSales = operations.listSales as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>
     return listSales(deps, a.actor, { storeId: b.actor.storeId, deviceId: b.device.deviceId })
   },
-  recordEntries: (a, b) => {
+  listStaff: (a, b) => {
+    const listStaff = operations.listStaff as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>
+    return listStaff(deps, a.actor, { storeId: b.actor.storeId })
+  },
+  recordEntries: async (a, b) => {
     const { storeId, ...theirs } = b.device
     const sold = { ...a.sale, id: crypto.randomUUID() }
-    // B's own Sale, one of what B sells, and one in B's Shift.
-    const entries = [b.sale, { ...sold, lines: b.sale.lines }, { ...sold, shift: b.sale.shift }]
+    const [you] = await operations.listStaff(deps, a.actor)
+    const approval = { approvedBy: you?.id ?? '', approvedAt: sold.soldAt }
+    const entries = [
+      // B's own Sale, one of what B sells, one in B's Shift, and one by B's Cashier.
+      b.sale,
+      { ...sold, lines: b.sale.lines },
+      { ...sold, shift: b.sale.shift },
+      { ...sold, soldBy: b.cashierId },
+      // B's own lock, a new one, and B's Cashier unlocked by A's Owner.
+      b.lock,
+      pinLockedEntry(b.pin),
+      pinUnlockedEntry(b.pin, approval),
+    ]
     const input = { entries: entries.map((entry) => ({ ...entry, ...theirs, storeId })), storeId, ...theirs }
     return operations.recordEntries(deps, a.device, input)
   },
@@ -57,13 +89,33 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     const input = { name: 'Changed', id: b.device.deviceId, storeId: b.actor.storeId, prefix: b.device.prefix }
     return operations.registerDevice(deps, a.actor, input)
   },
+  renameCashier: (a, b) => {
+    const input = { personId: b.cashierId, name: 'Changed', storeId: b.actor.storeId }
+    return operations.renameCashier(deps, a.actor, input)
+  },
+  resetCashierPin: (a, b) => {
+    const input = { personId: b.cashierId, pin: '1111', storeId: b.actor.storeId }
+    return operations.resetCashierPin(deps, a.actor, input)
+  },
   setOfflineLimit: (a, b) => {
     const input = { days: 1, id: b.actor.storeId, storeId: b.actor.storeId }
     return operations.setOfflineLimit(deps, a.actor, input)
   },
+  setOwnPin: (a, b) => {
+    const input = { name: 'Changed', pin: '111111', personId: b.cashierId, userId: b.actor.userId }
+    return operations.setOwnPin(deps, a.actor, input)
+  },
   setProductHidden: (a, b) => {
     const input = { productId: b.productId, hidden: true, storeId: b.actor.storeId }
     return operations.setProductHidden(deps, a.actor, input)
+  },
+  unlockPin: (a, b) => {
+    const input = { personId: b.cashierId, storeId: b.actor.storeId }
+    return operations.unlockPin(deps, a.actor, input)
+  },
+  viewPerson: (a, b) => {
+    const input = { personId: b.cashierId, storeId: b.actor.storeId }
+    return operations.viewPerson(deps, a.actor, input)
   },
   viewProduct: (a, b) => {
     const input = { productId: b.productId, storeId: b.actor.storeId }
@@ -239,6 +291,10 @@ describe('tables', () => {
     ['sale', 'branch_id', 'branch', {}],
     ['sale', 'device_id', 'device', {}],
     ['sale', 'shift_id', 'shift', {}],
+    ['sale', 'sold_by', 'person', {}],
+    ['pin_event', 'person_id', 'person', {}],
+    ['pin_event', 'device_id', 'device', {}],
+    ['pin_event', 'approved_by', 'person', { kind: 'unlocked' }],
     ['sale_line', 'sale_id', 'sale', {}],
     ['sale_line', 'selling_unit_id', 'selling_unit', { place: 2 }],
   ])("%s cannot point its %s into another Store", async (table, column, target, unique) => {

@@ -21,7 +21,7 @@ export const en = {
     errors: {
       emailTaken: 'That email already has an account. Sign in instead.',
       invalidEmail: 'Enter an email address like name@example.com.',
-      noMatch: 'That email and password do not match a login.',
+      noMatch: 'That email and password do not match an account.',
       passwordTooLong: 'Use a password of 128 characters or fewer.',
       passwordTooShort: 'Use a password of at least 8 characters.',
       tooManyTries: 'Too many tries. Wait a minute, then try again.',
@@ -41,8 +41,19 @@ export const en = {
   ownerScreen: {
     emptyTitle: 'Nothing to show yet',
     emptyBody: 'Your store is ready. What you sell will show up here.',
-    signOut: 'Sign out',
-    signOutFailed: 'You are still signed in. Check your internet and try again.',
+  },
+  signOut: {
+    submit: 'Sign out',
+    failed: 'You are still signed in. Check your internet and try again.',
+  },
+  notFound: {
+    title: 'There is nothing at this address',
+    back: 'Go to your store',
+  },
+  failure: {
+    title: 'This screen did not load',
+    body: 'Check your internet and try again.',
+    retry: 'Try again',
   },
 }
 

@@ -7,5 +7,6 @@ export default async function CreateStorePage() {
   const login = await currentLogin()
   if (!login) redirect('/sign-in')
   if (login.storeActor) redirect('/')
-  return <CreateStoreForm text={getText().createStore} />
+  const text = getText()
+  return <CreateStoreForm text={text.createStore} signOutText={text.signOut} />
 }

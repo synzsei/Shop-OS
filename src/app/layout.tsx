@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Lilita_One } from 'next/font/google'
 import type { ReactNode } from 'react'
-import { defaultLanguage, getText } from '@/text'
+import { getText, language } from '@/text'
 import './globals.css'
 
 const lilita = Lilita_One({ weight: '400', subsets: ['latin', 'latin-ext'], variable: '--font-lilita' })
@@ -14,7 +14,7 @@ export const viewport: Viewport = { themeColor: '#0f3d91' }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang={defaultLanguage} className={lilita.variable}>
+    <html lang={language} className={lilita.variable}>
       <body>{children}</body>
     </html>
   )

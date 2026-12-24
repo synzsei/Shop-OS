@@ -1,2 +1,2 @@
-export { createStore } from './create-store'
+export { createStore, type CreateStoreError } from './create-store'
 export { viewStore } from './view-store'

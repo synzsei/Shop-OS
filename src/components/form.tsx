@@ -1,6 +1,7 @@
 'use client'
 
 import { type ComponentProps, type ReactNode, useSyncExternalStore } from 'react'
+import { Button } from './button'
 
 export function Field({ label, hint, ...input }: { label: string; hint?: string } & ComponentProps<'input'>) {
   const hintId = hint && `${input.name}-hint`
@@ -38,12 +39,8 @@ const never = () => () => {}
 export function SubmitButton({ busy, children }: { busy: boolean; children: ReactNode }) {
   const ready = useSyncExternalStore(never, () => true, () => false)
   return (
-    <button
-      type="submit"
-      disabled={busy || !ready}
-      className="bg-board hover:bg-board-edge h-13 w-full rounded-md px-5 text-lg font-semibold text-white disabled:opacity-60"
-    >
+    <Button look="main" type="submit" disabled={busy || !ready}>
       {children}
-    </button>
+    </Button>
   )
 }

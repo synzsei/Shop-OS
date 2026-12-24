@@ -9,7 +9,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL, trace: 'retain-on-failure' },
-  // The phone most shops have: a small Android running Chrome.
+  // What most Stores will use: a small Android phone running Chrome.
   projects: [{ name: 'phone', use: devices['Galaxy S9+'] }],
   webServer: {
     command: `node --import tsx tests/browser/reset-database.ts && next build && next start -p ${port}`,

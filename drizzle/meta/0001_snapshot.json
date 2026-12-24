@@ -1,6 +1,6 @@
 {
-  "id": "0dfa976a-6d44-4ddf-b3d7-492b424845b1",
-  "prevId": "750e3058-fcc8-4174-b83d-ae3924ada73b",
+  "id": "a1a76906-3e2a-43ff-b22d-e636a6c84279",
+  "prevId": "2475940b-2f36-40ec-8c33-3733528edd15",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -430,7 +430,16 @@
           "to": [
             "shop_os_app"
           ],
-          "using": "nullif(current_setting('app.store_id', true), '')::uuid is null or \"member\".\"store_id\" = nullif(current_setting('app.store_id', true), '')::uuid"
+          "using": "\"member\".\"store_id\" = nullif(current_setting('app.store_id', true), '')::uuid"
+        },
+        "own_memberships": {
+          "name": "own_memberships",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "shop_os_app"
+          ],
+          "using": "nullif(current_setting('app.store_id', true), '')::uuid is null and \"member\".\"user_id\" = nullif(current_setting('app.user_id', true), '')::uuid"
         }
       },
       "checkConstraints": {},
@@ -619,7 +628,7 @@
           "to": [
             "shop_os_app"
           ],
-          "using": "nullif(current_setting('app.store_id', true), '')::uuid is null or \"store\".\"id\" = nullif(current_setting('app.store_id', true), '')::uuid"
+          "using": "\"store\".\"id\" = nullif(current_setting('app.store_id', true), '')::uuid"
         }
       },
       "checkConstraints": {},

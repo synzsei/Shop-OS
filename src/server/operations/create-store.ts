@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { enterStore } from '@/db/client'
+import { enterAsPerson, enterStore } from '@/db/client'
 import { branch, member, session, store, user } from '@/db/schema'
 import type { Deps } from '../deps'
 import type { Login } from '../login'
@@ -26,6 +26,7 @@ export async function createStore(
   return db.transaction(async (tx) => {
     // Holding the person's row makes a second tap wait here, and then find the Store the first one made.
     await tx.select({ id: user.id }).from(user).where(eq(user.id, login.userId)).for('update')
+    await enterAsPerson(tx, login.userId)
     const [existing] = await tx.select({ id: member.id }).from(member).where(eq(member.userId, login.userId)).limit(1)
     if (existing) return { ok: false, error: 'already-has-store' }
 

@@ -1,4 +1,4 @@
-import { getTableName, is, sql } from 'drizzle-orm'
+import { eq, getTableName, is, sql } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, test } from 'vitest'
 import { inStore, type Tx } from '@/db/client'
@@ -29,9 +29,6 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
 /** Tables about a person's login, not about a Store. Everything else must be separated by Store. */
 const loginTables = ['user', 'session', 'account', 'verification']
 
-/** Also readable when no Store is set, because signing in has to find a person's Stores. */
-const readableWithoutStore = ['store', 'member']
-
 type Owner = { browser: Browser; actor: StoreActor }
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
@@ -54,6 +51,16 @@ async function rowsOf(tx: Tx, table: string, storeId: string) {
   )
   return rows
 }
+
+function insertCopy(tx: Tx, table: string, row: unknown) {
+  const copy = JSON.stringify({ ...(row as object), id: crypto.randomUUID() })
+  const name = sql.identifier(table)
+  return tx.execute(sql`insert into ${name} select * from json_populate_record(null::${name}, ${copy}::json)`)
+}
+
+const refusedBy = (table: string) => ({
+  cause: { message: `new row violates row-level security policy for table "${table}"` },
+})
 
 async function appMay(right: string, table: string) {
   const { rows } = await deps.db.execute(sql`select has_table_privilege(quote_ident(${table}), ${right}) as allowed`)
@@ -102,12 +109,21 @@ describe('the session', () => {
   })
 })
 
+describe('the session naming a Store', () => {
+  test('gives nothing when the person does not belong to it', async () => {
+    const { a, b } = await twoStores()
+
+    await deps.db.update(schema.session).set({ activeStoreId: b.actor.storeId }).where(eq(schema.session.userId, a.actor.userId))
+
+    expect((await signedInLogin(a.browser)).storeActor).toEqual(a.actor)
+  })
+})
+
 describe('tables', () => {
   test.each(storeTables)('%s is separated by row-level security', async (table) => {
     const { rows } = await deps.db.execute(sql`
-      select relrowsecurity as enabled, (select count(*)::int from pg_policy where polrelid = pg_class.oid) as policies
-      from pg_class where oid = quote_ident(${table})::regclass`)
-    expect(rows).toEqual([{ enabled: true, policies: 1 }])
+      select relrowsecurity as enabled from pg_class where oid = quote_ident(${table})::regclass`)
+    expect(rows).toEqual([{ enabled: true }])
   })
 
   test.each(storeTables)("%s hides another Store's rows and refuses to change them", async (table) => {
@@ -132,23 +148,21 @@ describe('tables', () => {
       expect(deleted.rowCount).toBe(0)
     }
     if (await appMay('insert', table)) {
-      const copy = JSON.stringify({ ...(before[table]?.[0] as object), id: crypto.randomUUID() })
-      const insert = asA((tx) =>
-        tx.execute(sql`insert into ${name} select * from json_populate_record(null::${name}, ${copy}::json)`),
-      )
-      await expect(insert).rejects.toMatchObject({
-        cause: { message: `new row violates row-level security policy for table "${table}"` },
-      })
+      await expect(asA((tx) => insertCopy(tx, table, before[table]?.[0]))).rejects.toMatchObject(refusedBy(table))
     }
     expect(await everythingIn(storeB)).toEqual(before)
   })
 
-  test.each(storeTables.filter((table) => !readableWithoutStore.includes(table)))(
-    '%s shows nothing when no Store is set',
-    async (table) => {
-      if (!(await appMay('select', table))) return
-      const { a } = await twoStores()
-      expect(await deps.db.transaction((tx) => rowsOf(tx, table, a.actor.storeId))).toEqual([])
-    },
-  )
+  test.each(storeTables)('%s is closed when an operation forgets to set the Store', async (table) => {
+    if (!(await appMay('select', table))) return
+    const { actor } = await newOwner(deps, 'Store A')
+    const row = (await everythingIn(actor.storeId))[table]?.[0]
+
+    expect(await deps.db.transaction((tx) => rowsOf(tx, table, actor.storeId))).toEqual([])
+    expect(await inStore(deps.db, '', (tx) => rowsOf(tx, table, actor.storeId))).toEqual([])
+    if (await appMay('insert', table)) {
+      const insert = deps.db.transaction((tx) => insertCopy(tx, table, row))
+      await expect(insert).rejects.toMatchObject(refusedBy(table))
+    }
+  })
 })

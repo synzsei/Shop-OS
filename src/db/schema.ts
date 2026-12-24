@@ -7,6 +7,13 @@ export const appRole = pgRole('shop_os_app').existing()
 /** The Store set by `enterStore` for the current transaction, or null outside one. */
 const currentStoreId = sql.raw(`nullif(current_setting('app.store_id', true), '')::uuid`)
 
+/** The person set by `enterAsPerson` for the current transaction, or null outside one. */
+const currentUserId = sql.raw(`nullif(current_setting('app.user_id', true), '')::uuid`)
+
+/** Every table a Store owns has this policy. It shows nothing and takes nothing when no Store is set. */
+const storeSeparation = (storeId: AnyPgColumn) =>
+  pgPolicy('store_separation', { to: appRole, using: sql`${storeId} = ${currentStoreId}` })
+
 const id = () => uuid().primaryKey().defaultRandom()
 const at = () => timestamp({ withTimezone: true })
 
@@ -76,9 +83,6 @@ export const verification = pgTable(
 )
 
 // --- Stores and who belongs to them. Better Auth calls these "organization" and "member" (ADR-0001). ---
-//
-// Signing in has to find a person's Stores before any Store is current, so these two are also readable when
-// no Store is set. Inside a Store's transaction they are as closed as every other table.
 
 export const store = pgTable(
   'store',
@@ -91,12 +95,7 @@ export const store = pgTable(
     metadata: text(),
     createdAt: at().notNull(),
   },
-  (table) => [
-    pgPolicy('store_separation', {
-      to: appRole,
-      using: sql`${currentStoreId} is null or ${table.id} = ${currentStoreId}`,
-    }),
-  ],
+  (table) => [storeSeparation(table.id)],
 )
 
 export const member = pgTable(
@@ -109,23 +108,23 @@ export const member = pgTable(
     userId: uuid()
       .notNull()
       .references(() => user.id),
-    role: text().notNull(),
+    role: text({ enum: ['owner', 'manager'] }).notNull(),
     createdAt: at().notNull(),
   },
   (table) => [
     unique().on(table.storeId, table.userId),
     index().on(table.userId),
-    pgPolicy('store_separation', {
+    storeSeparation(table.storeId),
+    // Signing in has to find a person's Stores before any Store is current.
+    pgPolicy('own_memberships', {
+      for: 'select',
       to: appRole,
-      using: sql`${currentStoreId} is null or ${table.storeId} = ${currentStoreId}`,
+      using: sql`${currentStoreId} is null and ${table.userId} = ${currentUserId}`,
     }),
   ],
 )
 
-// --- What a Store owns. Each table has a store_id and this policy, and shows nothing when no Store is set. ---
-
-const storeSeparation = (storeId: AnyPgColumn) =>
-  pgPolicy('store_separation', { to: appRole, using: sql`${storeId} = ${currentStoreId}` })
+// --- What a Store owns. Each table has a store_id and the policy above. ---
 
 export const branch = pgTable(
   'branch',

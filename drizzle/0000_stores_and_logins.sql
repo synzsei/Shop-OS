@@ -104,5 +104,6 @@ CREATE INDEX "session_user_id_index" ON "session" USING btree ("user_id");--> st
 CREATE INDEX "verification_identifier_index" ON "verification" USING btree ("identifier");--> statement-breakpoint
 CREATE POLICY "store_separation" ON "branch" AS PERMISSIVE FOR ALL TO "shop_os_app" USING ("branch"."store_id" = nullif(current_setting('app.store_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "store_separation" ON "invitation" AS PERMISSIVE FOR ALL TO "shop_os_app" USING ("invitation"."store_id" = nullif(current_setting('app.store_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "store_separation" ON "member" AS PERMISSIVE FOR ALL TO "shop_os_app" USING (nullif(current_setting('app.store_id', true), '')::uuid is null or "member"."store_id" = nullif(current_setting('app.store_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "store_separation" ON "store" AS PERMISSIVE FOR ALL TO "shop_os_app" USING (nullif(current_setting('app.store_id', true), '')::uuid is null or "store"."id" = nullif(current_setting('app.store_id', true), '')::uuid);
+CREATE POLICY "store_separation" ON "member" AS PERMISSIVE FOR ALL TO "shop_os_app" USING ("member"."store_id" = nullif(current_setting('app.store_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "own_memberships" ON "member" AS PERMISSIVE FOR SELECT TO "shop_os_app" USING (nullif(current_setting('app.store_id', true), '')::uuid is null and "member"."user_id" = nullif(current_setting('app.user_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "store_separation" ON "store" AS PERMISSIVE FOR ALL TO "shop_os_app" USING ("store"."id" = nullif(current_setting('app.store_id', true), '')::uuid);

@@ -9,7 +9,7 @@ import { appUrlFor } from '../support/database'
 const baseUrl = 'http://shop-os.test'
 const db = connect(appUrlFor('shop_os_test'))
 
-/** The server as the app builds it, with the time supplied by the test. */
+/** The server as the app builds it. Operations use the time given here, but Better Auth's sessions use the real one. */
 export function serverAt(time: string): Deps {
   return {
     db,
@@ -26,7 +26,7 @@ export type Browser = {
   signUp(email: string, extra?: object): Promise<Response>
   signIn(email: string, withPassword?: string, extra?: object): Promise<Response>
   signOut(): Promise<Response>
-  login(): Promise<Login | null>
+  currentLogin(): Promise<Login | null>
   /** The same cookies in someone else's hands. */
   copy(): Browser
 }
@@ -60,14 +60,14 @@ export function browserOn(deps: Deps, cookies = new Map<string, string>()): Brow
     signIn: (email, withPassword = password, extra) =>
       post('/sign-in/email', { ...extra, email, password: withPassword }),
     signOut: () => post('/sign-out'),
-    login: () => loginFrom(deps, headers()),
+    currentLogin: () => loginFrom(deps, headers()),
     copy: () => browserOn(deps, new Map(cookies)),
   }
 }
 
 
 export async function signedInLogin(browser: Browser) {
-  const login = await browser.login()
+  const login = await browser.currentLogin()
   if (!login) throw new Error('Nobody is signed in')
   return login
 }

@@ -2,9 +2,9 @@
 
 import { redirect } from 'next/navigation'
 import { appDeps, currentLogin } from '@/server/app-deps'
-import { createStore } from '@/server/operations'
+import { createStore, type CreateStoreError } from '@/server/operations'
 
-export type CreateStoreState = 'name-missing' | 'name-too-long' | null
+export type CreateStoreState = Exclude<CreateStoreError, 'already-has-store'> | null
 
 export async function createStoreAction(_previous: CreateStoreState, form: FormData): Promise<CreateStoreState> {
   const login = await currentLogin()

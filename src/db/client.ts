@@ -16,6 +16,11 @@ export async function enterStore(tx: Tx, storeId: string) {
   await tx.execute(sql`select set_config('app.store_id', ${storeId}, true)`)
 }
 
+/** Until a Store is entered, lets a transaction see which Stores this person belongs to, and nothing more. */
+export async function enterAsPerson(tx: Tx, userId: string) {
+  await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`)
+}
+
 export function inStore<T>(db: Db, storeId: string, work: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await enterStore(tx, storeId)

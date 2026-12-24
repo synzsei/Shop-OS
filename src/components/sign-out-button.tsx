@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import type { Text } from '@/text'
 import { authRequest, startAfreshAt } from './auth-request'
+import { Button } from './button'
 import { FormError } from './form'
 
-export function SignOutButton({ text }: { text: Pick<Text['ownerScreen'], 'signOut' | 'signOutFailed'> }) {
+export function SignOutButton({ text }: { text: Text['signOut'] }) {
   const [failed, setFailed] = useState(false)
 
   async function signOut() {
@@ -16,14 +17,10 @@ export function SignOutButton({ text }: { text: Pick<Text['ownerScreen'], 'signO
 
   return (
     <div className="mt-10 space-y-3">
-      <button
-        type="button"
-        onClick={signOut}
-        className="border-board text-board h-12 rounded-md border-2 bg-white px-5 font-semibold"
-      >
-        {text.signOut}
-      </button>
-      <FormError>{failed && text.signOutFailed}</FormError>
+      <Button look="quiet" onClick={signOut}>
+        {text.submit}
+      </Button>
+      <FormError>{failed && text.failed}</FormError>
     </div>
   )
 }

@@ -1,6 +1,6 @@
-import Link from 'next/link'
 import { Screen } from '@/components/screen'
 import { Signboard } from '@/components/signboard'
+import { TextLink } from '@/components/text-link'
 import { getText } from '@/text'
 
 export default function NotFound() {
@@ -8,9 +8,9 @@ export default function NotFound() {
   return (
     <Screen sign={<Signboard>{text.appName}</Signboard>}>
       <h1 className="text-2xl font-bold">{text.notFound.title}</h1>
-      <Link href="/" className="text-board mt-4 inline-block py-2 font-semibold underline">
-        {text.notFound.back}
-      </Link>
+      <div className="mt-4">
+        <TextLink href="/">{text.notFound.back}</TextLink>
+      </div>
     </Screen>
   )
 }

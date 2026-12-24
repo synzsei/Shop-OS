@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { connect } from '@/db/client'
 import { createAuth, handleAuthRequest } from '@/server/auth'
 import type { Deps } from '@/server/deps'
-import { type Login, loginFrom } from '@/server/login'
-import { createStore } from '@/server/operations'
+import { type Login, loginFrom, type StoreActor } from '@/server/login'
+import { addProduct, createStore, editProduct, type ProductInput } from '@/server/operations'
 import { appUrlFor } from '../support/database'
 
 const baseUrl = 'http://shop-os.test'
@@ -86,4 +86,20 @@ export async function newOwner(deps: Deps, storeName: string) {
   const created = await createStore(deps, await signedInLogin(browser), { name: storeName })
   if (!created.ok) throw new Error(created.error)
   return { browser, email, actor: await storeActor(browser) }
+}
+
+/** Adds a Product that is expected to be accepted, and gives its ID. */
+export async function addedProduct(deps: Deps, actor: StoreActor, input: ProductInput) {
+  const added = await addProduct(deps, actor, input)
+  if (!added.ok) throw new Error(added.error)
+  return added.productId
+}
+
+/** An Owner whose Store has a row in every table a Store owns. Each row's words include the Store's name. */
+export async function newOwnerWithRecords(deps: Deps, storeName: string) {
+  const owner = await newOwner(deps, storeName)
+  const details = { name: `${storeName} rice`, category: `${storeName} food`, cost: '45' }
+  const productId = await addedProduct(deps, owner.actor, { ...details, price: '52' })
+  await editProduct(deps, owner.actor, { ...details, productId, shownPriceCentavos: 5200, price: '54' })
+  return { ...owner, productId }
 }

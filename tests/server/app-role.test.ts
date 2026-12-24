@@ -20,6 +20,9 @@ test.each([
   ['drop a policy', sql`drop policy store_separation on branch`, 'must be owner'],
   ['give itself the right to bypass it', sql`alter role shop_os_app bypassrls`, 'permission denied'],
   ["become the tables' owner", sql`select set_config('role', tableowner, true) from pg_tables where tablename = 'branch'`, 'permission denied'],
+  ['delete a Product', sql`delete from product`, 'permission denied'],
+  ['rewrite the price history', sql`update price_change set old_price_centavos = 1`, 'permission denied'],
+  ['erase the price history', sql`delete from price_change`, 'permission denied'],
 ])('the role cannot %s', async (_what, trick, refusal) => {
   await newOwner(deps, 'Aling Nena Store')
 

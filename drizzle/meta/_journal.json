@@ -15,6 +15,20 @@
       "when": 1798130671284,
       "tag": "0001_app_role_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798132045996,
+      "tag": "0002_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798132046485,
+      "tag": "0003_product_grants",
+      "breakpoints": true
     }
   ]
 }

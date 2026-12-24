@@ -6,7 +6,7 @@ import * as schema from '@/db/schema'
 import type { Deps } from '@/server/deps'
 import type { StoreActor } from '@/server/login'
 import * as operations from '@/server/operations'
-import { type Browser, browserOn, newEmail, newOwner, serverAt, signedInLogin } from './support'
+import { browserOn, newEmail, newOwner, newOwnerWithRecords, serverAt, signedInLogin } from './support'
 
 /**
  * JOIN HERE. Every operation has an entry, and leaving one out is a type error. An entry has Store A do its best
@@ -14,11 +14,31 @@ import { type Browser, browserOn, newEmail, newOwner, serverAt, signedInLogin } 
  * It returns what A got back.
  */
 const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<unknown>> = {
+  addProduct: (a, b) => {
+    const input = { ...newDetails, id: b.productId, productId: b.productId, storeId: b.actor.storeId }
+    return operations.addProduct(deps, a.actor, input)
+  },
   createStore: async (_a, b) => {
     const browser = browserOn(deps)
     await browser.signUp(newEmail())
     const input = { name: 'Another Store', id: b.actor.storeId, storeId: b.actor.storeId }
     return operations.createStore(deps, await signedInLogin(browser), input)
+  },
+  editProduct: (a, b) => {
+    const input = { ...newDetails, productId: b.productId, shownPriceCentavos: 5400, storeId: b.actor.storeId }
+    return operations.editProduct(deps, a.actor, input)
+  },
+  findProducts: (a, b) => {
+    const input = { search: '', hidden: false, storeId: b.actor.storeId }
+    return operations.findProducts(deps, a.actor, input)
+  },
+  setProductHidden: (a, b) => {
+    const input = { productId: b.productId, hidden: true, storeId: b.actor.storeId }
+    return operations.setProductHidden(deps, a.actor, input)
+  },
+  viewProduct: (a, b) => {
+    const input = { productId: b.productId, storeId: b.actor.storeId }
+    return operations.viewProduct(deps, a.actor, input)
   },
   viewStore: (a, b) => {
     const viewStore = operations.viewStore as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>
@@ -29,13 +49,15 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
 /** Tables about a person's login, not about a Store. Everything else must be separated by Store. */
 const loginTables = ['user', 'session', 'account', 'verification']
 
-type Owner = { browser: Browser; actor: StoreActor }
+type Owner = Awaited<ReturnType<typeof newOwnerWithRecords>>
+
+const newDetails = { name: 'Changed', category: 'Changed', cost: '1', price: '2' }
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
 
 const twoStores = async () => ({
-  a: await newOwner(deps, 'Store A'),
-  b: await newOwner(deps, 'Store B with a secret name'),
+  a: await newOwnerWithRecords(deps, 'Store A'),
+  b: await newOwnerWithRecords(deps, 'Store B with a secret name'),
 })
 
 const storeTables = Object.values(schema)
@@ -130,7 +152,7 @@ describe('tables', () => {
     if (!(await appMay('select', table))) return
     const { a, b } = await twoStores()
     const before = await everythingIn(b.actor.storeId)
-    // A new table needs a row here to prove anything, so have `newOwner` make one.
+    // A new table needs a row here to prove anything, so have `newOwnerWithRecords` make one.
     expect(before[table]).not.toEqual([])
 
     const asA = <T>(work: (tx: Tx) => Promise<T>) => inStore(deps.db, a.actor.storeId, work)
@@ -155,7 +177,7 @@ describe('tables', () => {
 
   test.each(storeTables)('%s is closed when an operation forgets to set the Store', async (table) => {
     if (!(await appMay('select', table))) return
-    const { actor } = await newOwner(deps, 'Store A')
+    const { actor } = await newOwnerWithRecords(deps, 'Store A')
     const row = (await everythingIn(actor.storeId))[table]?.[0]
 
     expect(await deps.db.transaction((tx) => rowsOf(tx, table, actor.storeId))).toEqual([])
@@ -164,5 +186,20 @@ describe('tables', () => {
       const insert = deps.db.transaction((tx) => insertCopy(tx, table, row))
       await expect(insert).rejects.toMatchObject(refusedBy(table))
     }
+  })
+
+  test.each([
+    ['selling_unit', 'product_id', 'product'],
+    ['price_change', 'selling_unit_id', 'selling_unit'],
+  ])("%s cannot point its %s into another Store", async (table, column, target) => {
+    const { a, b } = await twoStores()
+    const own = (await everythingIn(a.actor.storeId))[table]?.[0] as object
+    const theirs = (await everythingIn(b.actor.storeId))[target]?.[0] as { id: string }
+
+    const insert = inStore(deps.db, a.actor.storeId, (tx) => insertCopy(tx, table, { ...own, [column]: theirs.id }))
+
+    await expect(insert).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('violates foreign key constraint') },
+    })
   })
 })

@@ -1,2 +1,8 @@
+export { addProduct } from './add-product'
 export { createStore, type CreateStoreError } from './create-store'
+export { editProduct } from './edit-product'
+export { findProducts } from './find-products'
+export type { ProductInput, ProductInputError } from './product-input'
+export { setProductHidden } from './set-product-hidden'
+export { viewProduct } from './view-product'
 export { viewStore } from './view-store'

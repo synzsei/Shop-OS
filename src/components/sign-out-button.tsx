@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import type { Text } from '@/text'
-import { authRequest, startAfreshAt } from './auth-request'
+import { authRequest } from './auth-request'
 import { Button } from './button'
 import { FormError } from './form'
+import { startAfreshAt } from './start-afresh'
 
 export function SignOutButton({ text }: { text: Text['signOut'] }) {
   const [failed, setFailed] = useState(false)
@@ -12,7 +13,8 @@ export function SignOutButton({ text }: { text: Text['signOut'] }) {
   async function signOut() {
     setFailed(false)
     if (await authRequest('/sign-out')) setFailed(true)
-    else startAfreshAt('/sign-in')
+    // From there a registered Device goes to its selling screen, and anything else to signing in.
+    else startAfreshAt('/')
   }
 
   return (

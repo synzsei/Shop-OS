@@ -16,8 +16,3 @@ export async function authRequest(path: AuthPath, body: object = {}): Promise<st
     return 'UNKNOWN'
   }
 }
-
-/** Loads a page afresh, so that nothing kept in the browser from before signing in or out can be seen after. */
-export function startAfreshAt(path: '/' | '/sign-in') {
-  window.location.assign(path)
-}

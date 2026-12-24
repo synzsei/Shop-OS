@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "better-auth": "^1.7.32",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",
     "pg": "^8.23.1",

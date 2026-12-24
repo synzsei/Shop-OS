@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { connect } from '@/db/client'
 import { createAuth, handleAuthRequest } from '@/server/auth'
 import type { Deps } from '@/server/deps'
+import { type DeviceActor, deviceCookieName, deviceFrom } from '@/server/device'
 import { type Login, loginFrom, type StoreActor } from '@/server/login'
-import { addProduct, createStore, editProduct, type ProductInput } from '@/server/operations'
+import { addProduct, createStore, editProduct, type ProductInput, registerDevice } from '@/server/operations'
 import { appUrlFor } from '../support/database'
 
 const baseUrl = 'http://shop-os.test'
@@ -27,6 +28,9 @@ export type Browser = {
   signIn(email: string, withPassword?: string, extra?: object): Promise<Response>
   signOut(): Promise<Response>
   currentLogin(): Promise<Login | null>
+  /** Registers this browser as a Device, and keeps the credential it is given. */
+  registerDevice(name: string): ReturnType<typeof registerDevice>
+  currentDevice(): Promise<DeviceActor | null>
   /** The same cookies in someone else's hands. */
   copy(): Browser
 }
@@ -54,13 +58,23 @@ export function browserOn(deps: Deps, cookies = new Map<string, string>()): Brow
     return response
   }
 
+  const currentLogin = () => loginFrom(deps, headers())
+
   return {
     post,
     signUp: (email, extra) => post('/sign-up/email', { ...extra, email, password, name: '' }),
     signIn: (email, withPassword = password, extra) =>
       post('/sign-in/email', { ...extra, email, password: withPassword }),
     signOut: () => post('/sign-out'),
-    currentLogin: () => loginFrom(deps, headers()),
+    currentLogin,
+    async registerDevice(name) {
+      const actor = (await currentLogin())?.storeActor
+      if (!actor) throw new Error('No Store is current')
+      const registered = await registerDevice(deps, actor, { name })
+      if (registered.ok) cookies.set(deviceCookieName, registered.credential)
+      return registered
+    },
+    currentDevice: () => deviceFrom(deps, headers()),
     copy: () => browserOn(deps, new Map(cookies)),
   }
 }
@@ -88,6 +102,16 @@ export async function newOwner(deps: Deps, storeName: string) {
   return { browser, email, actor: await storeActor(browser) }
 }
 
+/** Signs in on another browser and registers it as a Device. */
+export async function newDevice(deps: Deps, { email, name = 'Counter phone' }: { email: string; name?: string }) {
+  const browser = browserOn(deps)
+  await browser.signIn(email)
+  const registered = await browser.registerDevice(name)
+  const actor = await browser.currentDevice()
+  if (!registered.ok || !actor) throw new Error('The Device was not registered')
+  return { browser, actor, credential: registered.credential }
+}
+
 /** Adds a Product that is expected to be accepted, and gives its ID. */
 export async function addedProduct(deps: Deps, actor: StoreActor, input: ProductInput) {
   const added = await addProduct(deps, actor, input)
@@ -101,5 +125,6 @@ export async function newOwnerWithRecords(deps: Deps, storeName: string) {
   const details = { name: `${storeName} rice`, category: `${storeName} food`, cost: '45' }
   const productId = await addedProduct(deps, owner.actor, { ...details, price: '52' })
   await editProduct(deps, owner.actor, { ...details, productId, shownPriceCentavos: 5200, price: '54' })
-  return { ...owner, productId }
+  const device = await newDevice(deps, { email: owner.email, name: `${storeName} phone` })
+  return { ...owner, productId, device: device.actor, deviceCredential: device.credential }
 }

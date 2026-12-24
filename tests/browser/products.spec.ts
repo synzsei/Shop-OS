@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { at } from './address'
+
+test.use(at('10.0.0.1'))
 
 test('an Owner adds a Product, finds it, changes its price, and hides it', async ({ page }) => {
   await page.goto('/sign-up')

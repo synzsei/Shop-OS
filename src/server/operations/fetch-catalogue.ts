@@ -9,6 +9,8 @@ export type Catalogue = {
   /** Changes when anything else here does. */
   version: string
   storeName: string
+  /** How many days the Device may go on selling without the server. */
+  offlineLimitDays: number
   products: {
     id: string
     name: string
@@ -32,7 +34,9 @@ export type FetchCatalogueResult = { changed: false } | ({ changed: true; leftOf
 export const fetchCatalogue = deviceOperation(
   async (context, { have }: { have: string | null }): Promise<FetchCatalogueResult> => {
     const { tx } = context
-    const [current] = await tx.select({ storeName: store.name }).from(store)
+    const [current] = await tx
+      .select({ storeName: store.name, offlineLimitDays: store.offlineLimitDays })
+      .from(store)
     if (!current) throw new Error('The current Store does not exist')
     const products = await tx.query.product.findMany({
       columns: { id: true, name: true, category: true },

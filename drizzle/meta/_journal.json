@@ -57,6 +57,20 @@
       "when": 1798134333829,
       "tag": "0007_sale_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798135915701,
+      "tag": "0008_offline_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798135916211,
+      "tag": "0009_offline_limit_grant",
+      "breakpoints": true
     }
   ]
 }

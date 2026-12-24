@@ -3,14 +3,17 @@ import { StoreScreen } from '@/app/store-screen'
 import { ButtonLink } from '@/components/button'
 import { SignOutButton } from '@/components/sign-out-button'
 import { appDeps, currentDevice } from '@/server/app-deps'
-import { listDevices } from '@/server/operations'
+import { listDevices, viewStore } from '@/server/operations'
 import { getText, timeToRead } from '@/text'
+import { OfflineLimitForm } from './offline-limit-form'
 
 export default async function DevicesPage() {
-  const devices = await listDevices(appDeps(), await currentStoreActor())
+  const actor = await currentStoreActor()
+  const devices = await listDevices(appDeps(), actor)
+  const { offlineLimitDays } = await viewStore(appDeps(), actor)
   const thisDevice = await currentDevice()
   const registered = devices.some(({ id }) => id === thisDevice?.deviceId)
-  const { devices: text, signOut } = getText()
+  const { devices: text, offlineLimit, signOut } = getText()
   return (
     <StoreScreen title={text.title} back={{ href: '/', words: text.back }}>
       {registered ? (
@@ -38,6 +41,7 @@ export default async function DevicesPage() {
         ))}
       </ul>
       {devices.length > 0 && <p className="text-ink-soft mt-4">{text.prefixNote}</p>}
+      {actor.role === 'owner' && <OfflineLimitForm text={offlineLimit} days={offlineLimitDays} />}
     </StoreScreen>
   )
 }

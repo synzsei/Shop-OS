@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { type BrowserContext, expect, type Page } from '@playwright/test'
 
 /**
  * Has a browser come from an internet address of its own. Signing in is limited to a few tries for each address, and
@@ -42,4 +42,28 @@ export async function registerAs(page: Page, name: string) {
   await page.getByLabel('Device name').fill(name)
   await page.getByRole('button', { name: 'Register this device' }).click()
   await expect(page).toHaveURL('/sell')
+}
+
+/** Sells one of a Product for exact cash, from the list on the selling screen back to it. */
+export async function sellOne(phone: Page, { name, price, saleNumber }: { name: string; price: string; saleNumber: string }) {
+  await phone.getByRole('button', { name }).click()
+  await phone.getByRole('button', { name: `Take payment for ₱${price}` }).click()
+  await phone.getByLabel('Cash received').fill(price)
+  await phone.getByRole('button', { name: 'Finish sale' }).click()
+  await expect(phone.getByText(`Sale ${saleNumber} is recorded.`)).toBeVisible()
+  await phone.getByRole('button', { name: 'Next sale' }).click()
+}
+
+/** The Sales in the list on the Owner's screen, for a Store with one Device. */
+export const salesOn = (laptop: Page) => laptop.getByRole('listitem').filter({ hasText: /A-\d{6}/ })
+
+/** Has the server record the next batch without the Device hearing of it. Returns how to ask how often that happened. */
+export async function loseNextAnswer(phone: BrowserContext) {
+  let lost = 0
+  await phone.route('**/api/entries*', async (route) => {
+    await route.fetch()
+    lost += 1
+    await route.abort()
+  }, { times: 1 })
+  return () => lost
 }

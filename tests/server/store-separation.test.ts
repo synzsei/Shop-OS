@@ -57,6 +57,10 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     const input = { name: 'Changed', id: b.device.deviceId, storeId: b.actor.storeId, prefix: b.device.prefix }
     return operations.registerDevice(deps, a.actor, input)
   },
+  setOfflineLimit: (a, b) => {
+    const input = { days: 1, id: b.actor.storeId, storeId: b.actor.storeId }
+    return operations.setOfflineLimit(deps, a.actor, input)
+  },
   setProductHidden: (a, b) => {
     const input = { productId: b.productId, hidden: true, storeId: b.actor.storeId }
     return operations.setProductHidden(deps, a.actor, input)

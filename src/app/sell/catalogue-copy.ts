@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useState } from 'react'
+import { useRegularly } from '@/app/use-regularly'
 import type { FetchCatalogueResult } from '@/server/operations'
 import { askServer } from './ask-server'
 import { type DeviceDatabase, onlyOne } from './device-database'
-import { useRegularly } from './use-regularly'
 
 /** Brings the copy up to date. Returns false when it could not. */
 async function refresh(database: DeviceDatabase): Promise<boolean> {
@@ -14,11 +14,13 @@ async function refresh(database: DeviceDatabase): Promise<boolean> {
       query: have ? { have } : {},
     })
     if (!fetched) return false
+    // With something waiting, only an answer about that counts as being in touch.
+    if ((await database.queue.count()) === 0) await database.markInTouch()
     if (!fetched.changed) return true
 
-    const { version, storeName, products, leftOff } = fetched
+    const { version, storeName, offlineLimitDays, products, leftOff } = fetched
     await database.transaction('rw', database.catalogue, database.leftOff, async () => {
-      await database.catalogue.put({ version, storeName, products }, onlyOne)
+      await database.catalogue.put({ version, storeName, offlineLimitDays, products }, onlyOne)
       // What the Device kept itself is never behind. Only one that lost it learns something here.
       const kept = await database.leftOff.get(onlyOne)
       const lastNumber = Math.max(kept?.lastNumber ?? 0, leftOff.lastNumber)
@@ -32,11 +34,17 @@ async function refresh(database: DeviceDatabase): Promise<boolean> {
 
 /**
  * The Device's own copy of the catalogue, kept up to date for as long as the screen is open and there is internet.
- * The copy is null when there is none yet, and undefined for the moment before that is known.
+ * The copy is null when there is none yet, and undefined for the moment before that is known. `checkNow` returns
+ * whether the server could be reached.
  */
 export function useCatalogueCopy(database: DeviceDatabase) {
   const [upToDate, setUpToDate] = useState(true)
   const copy = useLiveQuery(async () => (await database.catalogue.get(onlyOne)) ?? null, [database])
-  useRegularly(useCallback(async () => setUpToDate(await refresh(database)), [database]))
-  return { copy, upToDate }
+  const checkNow = useCallback(async () => {
+    const reached = await refresh(database)
+    setUpToDate(reached)
+    return reached
+  }, [database])
+  useRegularly(useCallback(async () => void (await checkNow()), [checkNow]))
+  return { copy, upToDate, checkNow }
 }

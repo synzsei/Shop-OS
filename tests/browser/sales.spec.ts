@@ -1,9 +1,7 @@
-import { expect, type Page, test } from '@playwright/test'
-import { addProduct, at, registerAs, signIn, signUpWithStore } from './support'
+import { expect, test } from '@playwright/test'
+import { addProduct, at, loseNextAnswer, registerAs, salesOn, signIn, signUpWithStore } from './support'
 
 test.use(at('10.0.0.7'))
-
-const salesOn = (laptop: Page) => laptop.getByRole('listitem').filter({ hasText: /A-\d{6}/ })
 
 test('a cash Sale is rung up on a phone and turns up once in the list the Owner sees', async ({ page: laptop, browser }) => {
   await signUpWithStore(laptop, { email: 'mila@example.com', store: 'Aling Mila Store' })
@@ -60,19 +58,14 @@ test('a cash Sale is rung up on a phone and turns up once in the list the Owner 
   await expect(salesOn(laptop)).toContainText('1 × Coke Mismo')
 
   // The server records the second Sale, but its answer is lost, so the phone sends it again.
-  let lost = 0
-  await phone.route('**/api/entries*', async (route) => {
-    await route.fetch()
-    lost += 1
-    await route.abort()
-  }, { times: 1 })
+  const answersLost = await loseNextAnswer(phone.context())
   await phone.getByRole('button', { name: 'Next sale' }).click()
   await phone.getByRole('button', { name: 'Laundry soap' }).click()
   await phone.getByRole('button', { name: 'Take payment for ₱18.00' }).click()
   await phone.getByLabel('Cash received').fill('18')
   await phone.getByRole('button', { name: 'Finish sale' }).click()
   await expect(phone.getByText('Sale A-000002 is recorded.')).toBeVisible()
-  await expect.poll(() => lost).toBe(1)
+  await expect.poll(answersLost).toBe(1)
   const sentAgain = phone.waitForResponse((response) => response.url().includes('/api/entries') && response.ok())
   await phone.clock.fastForward('01:00')
   await sentAgain

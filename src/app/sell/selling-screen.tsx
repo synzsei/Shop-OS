@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { useHasNetwork } from '@/app/has-network'
+import { useKeptScreen } from '@/app/kept-screens'
 import { Button } from '@/components/button'
 import { Field } from '@/components/form'
 import { ProductLine } from '@/components/product-line'
@@ -8,14 +10,18 @@ import { Screen } from '@/components/screen'
 import { Signboard } from '@/components/signboard'
 import { TextLink } from '@/components/text-link'
 import { pesosToRead } from '@/money'
+import { longestOfflineDays } from '@/offline-limit'
 import { saleNumberToRead } from '@/sale-number'
 import type { Catalogue } from '@/server/operations'
 import { getText } from '@/text'
 import { addToCart, type Cart, countOf, totalOf } from './cart'
 import { useCatalogueCopy } from './catalogue-copy'
 import { DeviceDatabase } from './device-database'
+import { maySellOfflineHere, useMaySellOffline } from './may-sell-offline'
+import { useOfflineLimit } from './offline-limit'
 import { useOutgoingQueue } from './outgoing-queue'
 import { Payment } from './payment'
+import { SyncStatus } from './sync-status'
 
 /** A mini mart's whole catalogue is too long a list for a cheap phone. */
 const mostShown = 100
@@ -29,11 +35,18 @@ type Finished = { saleNumber: string; changeCentavos: number }
 export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: string }) {
   const text = getText()
   const [database] = useState(() => new DeviceDatabase(deviceId))
-  const { copy, upToDate } = useCatalogueCopy(database)
-  const recordSale = useOutgoingQueue(database)
+  const { copy, upToDate, checkNow } = useCatalogueCopy(database)
+  const { waiting, gotThrough, sendNow, recordSale } = useOutgoingQueue(database)
+  const connected = useHasNetwork() && upToDate && gotThrough
+  const maySellOffline = useMaySellOffline()
+  // A copy from before there was a limit in it is replaced as soon as there is internet.
+  const { stopped, stoppedNow, warnOf } = useOfflineLimit(database, copy?.offlineLimitDays ?? longestOfflineDays)
   const [cart, setCart] = useState<Cart>([])
   const [paying, setPaying] = useState(false)
   const [finished, setFinished] = useState<Finished>()
+
+  const halted = stopped ? 'stopped' : connected || maySellOffline ? null : 'onlineOnly'
+  useKeptScreen('/sell', maySellOfflineHere)
 
   function payFor(nowPaying: boolean) {
     setPaying(nowPaying)
@@ -41,6 +54,9 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
   }
 
   async function finish(cashReceivedCentavos: number) {
+    if (stoppedNow()) return
+    // What the screen knows may be a minute old.
+    if (!maySellOffline && !(await checkNow())) return
     const lines = cart.map(({ sellingUnitId, count, priceCentavos }) => ({ sellingUnitId, count, priceCentavos }))
     const number = await recordSale({ lines, cashReceivedCentavos })
     setFinished({
@@ -63,6 +79,19 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
           </div>
           <Button look="main" onClick={() => setFinished(undefined)}>
             {text.sellingScreen.next}
+          </Button>
+        </>
+      )
+    }
+    // The cart is kept, and is there again once selling can go on.
+    if (halted) {
+      return (
+        <>
+          <h1 className="text-2xl font-bold">{text.halted[halted].title}</h1>
+          <p className="mt-2 text-lg">{text.halted[halted].body}</p>
+          <p className="mt-2 mb-8 text-lg">{text.halted.safe}</p>
+          <Button look="main" onClick={() => void Promise.all([sendNow(), checkNow()])}>
+            {text.halted.retry}
           </Button>
         </>
       )
@@ -103,7 +132,25 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
     )
   }
 
-  return <Screen sign={<Signboard>{copy?.storeName ?? '\u00a0'}</Signboard>}>{screen()}</Screen>
+  return (
+    <Screen
+      sign={
+        <>
+          <Signboard>{copy?.storeName ?? '\u00a0'}</Signboard>
+          <SyncStatus
+            text={text.syncStatus}
+            waiting={waiting}
+            connected={connected}
+            maySellOffline={maySellOffline}
+            halted={halted !== null}
+            warnOf={warnOf}
+          />
+        </>
+      }
+    >
+      {screen()}
+    </Screen>
+  )
 }
 
 /** Products whose name has every word searched for, in any order, as on the owner's own list. */

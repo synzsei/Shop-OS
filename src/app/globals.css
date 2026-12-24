@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-board: #0f3d91;
+  --color-board-edge: #0a2b68;
+  --color-lettering: #ffd43b;
+  --color-counter: #eef2f8;
+  --color-ink: #16233b;
+  --color-ink-soft: #4c5a73;
+  --color-line: #8896ad;
+  --color-wrong: #a81c1c;
+  --font-sign: var(--font-lilita), 'Arial Black', sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-counter text-ink min-h-dvh antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-board outline-3 outline-offset-2;
+  }
+}

@@ -1,1 +1,34 @@
-# Shop-OS
+# Shop OS
+
+Replaces a small shop's notebook: selling, stock, utang and cash. The words used here are defined in [`GLOSSARY.md`](GLOSSARY.md), and the decisions behind the design are in [`docs/adr/`](docs/adr/).
+
+## Run it
+
+You need Node 22 and a Postgres you can create databases in.
+
+```bash
+npm install
+createdb -h localhost -U postgres shop_os
+cp .env.example .env   # then fill in BETTER_AUTH_SECRET
+npm run db:migrate
+npm run dev
+```
+
+The app connects as `shop_os_app`, a role that cannot bypass row-level security. `npm run db:migrate` creates that role, using the password in `DATABASE_URL`. Don't make it in the Neon console: roles made there can bypass row-level security, and the migration refuses them.
+
+## Test it
+
+| Command | What it checks |
+| --- | --- |
+| `npm run typecheck` | Types |
+| `npm run lint` | Lint, including that no screen has words of its own |
+| `npm test` | Server operations, against real Postgres as `shop_os_app` |
+| `npm run test:browser` | The browser test, against a production build |
+
+Both kinds of test drop and recreate their own databases, `shop_os_test` and `shop_os_browser_test`, on the Postgres at `TEST_POSTGRES_URL`. It defaults to `postgres://postgres:postgres@localhost:5432/postgres`.
+
+## Add to it
+
+- **An operation** goes in `src/server/operations/`. Wrap it in `storeOperation`, which sets the current Store from the session. Then add it to the list in `tests/server/store-separation.test.ts`; the type check fails until you do.
+- **A table a Store owns** gets a `store_id` and the `storeSeparation` policy in `src/db/schema.ts`. Run `npm run db:generate`, then grant `shop_os_app` only the rights it needs in a custom migration (`npx drizzle-kit generate --custom`). The store separation tests find the table by themselves, and need `newOwner` to put a row in it.
+- **Words on a screen** go in `src/text/`.

@@ -24,7 +24,6 @@ export const viewPerson = storeOperation(async ({ tx, actor }, { personId }: { p
     chosenName: chosenName(found),
     role: roleOf(found),
     isYou: found.userId === actor.userId,
-    hasPin: found.pinHash !== null,
     locked: found.pinLockedAt !== null,
     unlocks: unlocks.map(({ id, happenedAt, approver }) => ({
       id,

@@ -6,8 +6,8 @@ import { mayApprove } from '@/pin'
 import type { DevicePerson } from '@/server/operations'
 import type { Text } from '@/text'
 import { AskApproval } from './ask-approval'
-import { GivePin, type PersonWithPin, withPin } from './give-pin'
-import type { Pins } from './pins'
+import { GivePin } from './give-pin'
+import { type PersonWithPin, type Pins, withPin } from './pins'
 
 /** Asks who is selling. A Cashier whose PIN is locked can have it unlocked here by someone who may approve that. */
 export function SwitchPerson({ text, people, pins, onSwitched, onBack }: {
@@ -62,6 +62,8 @@ export function SwitchPerson({ text, people, pins, onSwitched, onBack }: {
           )
         }
       />
+      {/* Or an Owner who sold alone until now would not know why their name is missing. */}
+      {!withPin(people).some(({ role }) => mayApprove(role)) && <p className="mt-6 text-lg">{text.noApprover}</p>}
     </>
   )
 }

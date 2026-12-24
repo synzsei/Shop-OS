@@ -12,6 +12,8 @@ export type DevicePerson = {
   /** Null for an Owner or Manager who has not given one. They have no PIN yet either. */
   name: string | null
   role: Role
+  /** Changes when they are given a new PIN. */
+  pinId: string | null
   pinHash: string | null
   /** Which round of tries the PIN is in, as the server knows it. */
   pinRound: number
@@ -71,6 +73,7 @@ export const fetchCatalogue = deviceOperation(
         id: person.id,
         name: chosenName(person),
         role: roleOf(person),
+        pinId: person.pinId,
         pinHash: person.pinHash,
         pinRound: person.pinRound,
         pinLocked: person.pinLockedAt !== null,

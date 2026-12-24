@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import { currentStoreActor } from '@/app/current-store-actor'
 import { StoreScreen } from '@/app/store-screen'
 import { Button } from '@/components/button'
-import { pinLengthOf } from '@/pin'
+import { mostWrongTries, pinLengthOf } from '@/pin'
 import { appDeps } from '@/server/app-deps'
 import { viewPerson } from '@/server/operations'
 import { getText, timeToRead } from '@/text'
@@ -28,7 +28,7 @@ export default async function PersonPage({ params }: PageProps<'/staff/[personId
     <StoreScreen title={person.name} back={{ href: '/staff', words: text.back }}>
       {person.locked && mayManage && (
         <form action={unlockPinAction.bind(null, person.id)} className="mb-8 space-y-3">
-          <p className="border-wrong border-l-4 pl-3">{text.lockedNote}</p>
+          <p className="border-wrong border-l-4 pl-3">{text.lockedNote(mostWrongTries)}</p>
           <Button look="quiet" type="submit">
             {text.unlock}
           </Button>
@@ -40,7 +40,7 @@ export default async function PersonPage({ params }: PageProps<'/staff/[personId
           action={setOwnPinAction}
           submit={text.saveYours}
           name={{ label: text.yourName, saved: person.chosenName ?? '' }}
-          pin={{ label: text.yourPin, hint: text.yourPinHint, digits, invalid: text.pinInvalid(digits) }}
+          pin={{ label: text.yourPin, hint: text.yourPinHint(digits), digits, invalid: text.pinInvalid(digits) }}
         />
       )}
       {person.role === 'cashier' && mayManage && (
@@ -56,7 +56,7 @@ export default async function PersonPage({ params }: PageProps<'/staff/[personId
               text={staffForm}
               action={resetCashierPinAction.bind(null, person.id)}
               submit={text.resetPin}
-              pin={{ label: text.newPin, hint: text.pinHint, digits, invalid: text.pinInvalid(digits) }}
+              pin={{ label: text.newPin, hint: text.pinHint(digits), digits, invalid: text.pinInvalid(digits) }}
             />
           </div>
           <form action={deactivateCashierAction.bind(null, person.id)} className="mt-10 space-y-3">

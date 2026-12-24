@@ -7,8 +7,8 @@ export const onlyOne = 'current'
 /** Something this Device recorded that the server has not yet confirmed. */
 export type Waiting = { place: number; entry: Entry }
 
-/** How many wrong PINs in a row this Device has seen for a person, in one round of tries. */
-export type PinTries = { personId: string; round: number; wrong: number }
+/** How many wrong PINs in a row this Device has seen for a person, in one round of tries at one PIN. */
+export type PinTries = { personId: string; pinId: string; round: number; wrong: number }
 
 /** What is kept on the Device. It is named after the Device, so registering again never shows an earlier Store's. */
 export class DeviceDatabase extends Dexie {

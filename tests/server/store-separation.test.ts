@@ -79,8 +79,8 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
       { ...sold, soldBy: b.cashierId },
       // B's own lock, a new one, and B's Cashier unlocked by A's Owner.
       b.lock,
-      pinLockedEntry(b.cashierId),
-      pinUnlockedEntry(b.cashierId, approval),
+      pinLockedEntry(b.pin),
+      pinUnlockedEntry(b.pin, approval),
     ]
     const input = { entries: entries.map((entry) => ({ ...entry, ...theirs, storeId })), storeId, ...theirs }
     return operations.recordEntries(deps, a.device, input)

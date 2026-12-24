@@ -45,7 +45,7 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
   // A copy from before there was a limit in it is replaced as soon as there is internet.
   const { stopped, stoppedNow, warnOf } = useOfflineLimit(database, copy?.offlineLimitDays ?? longestOfflineDays)
   const pins = usePins(database, { sendNow, checkNow })
-  const { seller, mustAsk, isAlone, hasGivenPin } = useSeller(copy?.people)
+  const { seller, mustAsk, isAlone, startSelling } = useSeller(copy?.people)
   const [switching, setSwitching] = useState(false)
   const [cart, setCart] = useState<Cart>([])
   const [paying, setPaying] = useState(false)
@@ -118,7 +118,7 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
             people={copy.people}
             pins={pins}
             onSwitched={(person) => {
-              hasGivenPin(person)
+              startSelling(person)
               setSwitching(false)
             }}
             onBack={mustAsk ? undefined : () => setSwitching(false)}

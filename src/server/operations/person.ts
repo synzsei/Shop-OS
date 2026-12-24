@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core'
 import type { Tx } from '@/db/client'
@@ -35,8 +36,13 @@ export async function isPersonHere(tx: Tx, personId: string): Promise<boolean> {
   return found !== undefined
 }
 
-/** Replaces a PIN, which also starts a new round of tries and so unlocks it. */
-export const withNewPin = async (pin: string) => ({ pinHash: await hashPin(pin), ...newRound })
+/** A PIN that nobody has tried yet. */
+export const newPin = async (pin: string) => ({
+  pinId: randomUUID(),
+  pinHash: await hashPin(pin),
+  pinRound: 0,
+  pinLockedAt: null,
+})
 
 /** Ends a lock, whatever Devices have counted so far. */
 export const newRound = { pinRound: sql`${person.pinRound} + 1`, pinLockedAt: null }

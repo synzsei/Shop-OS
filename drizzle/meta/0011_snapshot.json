@@ -1,6 +1,6 @@
 {
-  "id": "0ab9fb1f-43ec-4594-90ac-22de70ea03b6",
-  "prevId": "0d1147a8-b49e-4831-8304-950d1b724358",
+  "id": "25ef8e80-fd23-4148-8c03-8431ffee6fa7",
+  "prevId": "46966266-27a7-4e90-9d32-dd3dcc152d5a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -601,6 +601,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pin_id": {
+          "name": "pin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "pin_hash": {
           "name": "pin_hash",
           "type": "text",
@@ -699,9 +705,165 @@
           "name": "person_only_cashier_named_here",
           "value": "(\"person\".\"user_id\" is null) = (\"person\".\"name\" is not null)"
         },
+        "person_pin_whole": {
+          "name": "person_pin_whole",
+          "value": "(\"person\".\"pin_id\" is null) = (\"person\".\"pin_hash\" is null)"
+        },
         "person_cashier_has_pin": {
           "name": "person_cashier_has_pin",
           "value": "\"person\".\"user_id\" is not null or \"person\".\"pin_hash\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pin_event": {
+      "name": "pin_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "happened_at": {
+          "name": "happened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arrived_at": {
+          "name": "arrived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "pin_event_store_id_person_id_index": {
+          "name": "pin_event_store_id_person_id_index",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "pin_event_person_fk": {
+          "name": "pin_event_person_fk",
+          "tableFrom": "pin_event",
+          "columnsFrom": [
+            "store_id",
+            "person_id"
+          ],
+          "tableTo": "person",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "pin_event_device_fk": {
+          "name": "pin_event_device_fk",
+          "tableFrom": "pin_event",
+          "columnsFrom": [
+            "store_id",
+            "device_id"
+          ],
+          "tableTo": "device",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "pin_event_approver_fk": {
+          "name": "pin_event_approver_fk",
+          "tableFrom": "pin_event",
+          "columnsFrom": [
+            "store_id",
+            "approved_by"
+          ],
+          "tableTo": "person",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pin_event_pk": {
+          "name": "pin_event_pk",
+          "columns": [
+            "store_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "store_separation": {
+          "name": "store_separation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "shop_os_app"
+          ],
+          "using": "\"pin_event\".\"store_id\" = nullif(current_setting('app.store_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "pin_event_unlocked_by_someone": {
+          "name": "pin_event_unlocked_by_someone",
+          "value": "(\"pin_event\".\"kind\" = 'unlocked') = (\"pin_event\".\"approved_by\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -963,6 +1125,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "sold_by": {
+          "name": "sold_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "arrived_at": {
           "name": "arrived_at",
           "type": "timestamp with time zone",
@@ -1060,6 +1228,21 @@
           "columnsTo": [
             "store_id",
             "device_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "sale_seller_fk": {
+          "name": "sale_seller_fk",
+          "tableFrom": "sale",
+          "columnsFrom": [
+            "store_id",
+            "sold_by"
+          ],
+          "tableTo": "person",
+          "columnsTo": [
+            "store_id",
             "id"
           ],
           "onUpdate": "no action",

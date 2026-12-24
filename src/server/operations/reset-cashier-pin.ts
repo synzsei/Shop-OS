@@ -1,5 +1,5 @@
 import { isPinFor } from '@/pin'
-import { changeCashier, type ChangeCashierResult, withNewPin } from './person'
+import { changeCashier, type ChangeCashierResult, newPin } from './person'
 import { ownerOperation } from './store-operation'
 
 export type ResetCashierPinResult = ChangeCashierResult | { ok: false; error: 'pin-invalid' }
@@ -8,6 +8,6 @@ export type ResetCashierPinResult = ChangeCashierResult | { ok: false; error: 'p
 export const resetCashierPin = ownerOperation(
   async ({ tx }, { personId, pin }: { personId: string; pin: string }): Promise<ResetCashierPinResult> =>
     isPinFor('cashier', pin)
-      ? changeCashier(tx, personId, await withNewPin(pin))
+      ? changeCashier(tx, personId, await newPin(pin))
       : { ok: false, error: 'pin-invalid' },
 )

@@ -3,8 +3,8 @@
 import { mayApprove } from '@/pin'
 import type { Approval, DevicePerson } from '@/server/operations'
 import type { Text } from '@/text'
-import { GivePin, withPin } from './give-pin'
-import type { Pins } from './pins'
+import { GivePin } from './give-pin'
+import { type Pins, withPin } from './pins'
 
 /**
  * The one way to have something approved at the counter, with or without internet. An Owner or Manager gives their PIN,

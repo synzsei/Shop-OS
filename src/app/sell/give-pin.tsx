@@ -3,18 +3,11 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { Button } from '@/components/button'
 import { FormError, PinField, SubmitButton } from '@/components/form'
-import { isPinFor, pinLengthOf } from '@/pin'
-import type { DevicePerson } from '@/server/operations'
+import { isPinFor, mostWrongTries, pinLengthOf } from '@/pin'
 import type { Text } from '@/text'
-import { type Pins, useLocked } from './pins'
+import { type PersonWithPin, type Pins, useLocked } from './pins'
 
 type PinsText = Text['pins']
-
-/** Someone who has a PIN, and so has given a name too. */
-export type PersonWithPin = DevicePerson & { name: string }
-
-export const withPin = (people: DevicePerson[]) =>
-  people.filter((person): person is PersonWithPin => person.name !== null && person.pinHash !== null)
 
 /** Has one of several people pick their name and give their PIN. With only one to pick, that is who is asked. */
 export function GivePin({ text, people, pins, firstChosen, onGiven, onBack, whenLocked }: {
@@ -49,7 +42,7 @@ export function GivePin({ text, people, pins, firstChosen, onGiven, onBack, when
       {person && locked && (
         <>
           <h2 className="text-xl font-bold wrap-anywhere">{text.locked(person.name)}</h2>
-          <p className="mt-2 mb-6 text-lg">{text.lockedWhy}</p>
+          <p className="mt-2 mb-6 text-lg">{text.lockedWhy(mostWrongTries)}</p>
           {whenLocked(person)}
         </>
       )}

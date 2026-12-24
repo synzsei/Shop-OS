@@ -125,7 +125,7 @@ test('an Owner is no Cashier, so cannot be renamed, given 4 digits or deactivate
   expect(await resetCashierPin(deps, owner, { personId, pin: '4071' })).toEqual(refused)
   expect(await deactivateCashier(deps, owner, { personId })).toEqual(refused)
 
-  expect(await viewPerson(deps, owner, { personId })).toMatchObject({ role: 'owner', isYou: true, hasPin: false })
+  expect(await viewPerson(deps, owner, { personId })).toMatchObject({ role: 'owner', isYou: true })
 })
 
 test('an address that is no ID is nobody', async () => {

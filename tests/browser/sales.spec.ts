@@ -111,7 +111,7 @@ test('a Device cannot be registered for another Store while it has a Sale to sen
   await owner.goto('/devices/new')
   await owner.getByLabel('Device name').fill('Phone')
   await owner.getByRole('button', { name: 'Register this device' }).click()
-  await expect(owner.getByRole('main').getByRole('alert')).toContainText('This device still has sales to send')
+  await expect(owner.getByRole('main').getByRole('alert')).toContainText('This device still has something to send')
 
   await phone.unroute('**/api/entries*')
   const sent = selling.waitForResponse((response) => response.url().includes('/api/entries') && response.ok())

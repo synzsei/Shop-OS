@@ -202,6 +202,34 @@ test('a locked PIN is unlocked from the owner screens, by an Owner who signs in 
   await switchTo(phone, 'Nena', '407182')
 })
 
+test("a Cashier's session never becomes the Owner's when they are the only one and leave", async ({ page: laptop, browser }) => {
+  const { phone } = await staffedStore(
+    { laptop, browser },
+    { email: 'tess@example.com', store: 'Aling Tess Store', addresses: ['10.0.1.8', '10.0.1.9'] },
+  )
+  await switchTo(phone, 'Ana', '4071')
+  await phone.getByRole('button', { name: 'Vinegar' }).click()
+
+  await laptop.getByRole('link', { name: 'Ana' }).click()
+  await laptop.getByRole('button', { name: 'Deactivate this cashier' }).click()
+  await expect(laptop).toHaveURL('/staff')
+  await catchUp(phone)
+
+  await expect(phone.getByLabel('PIN for Nena')).toBeVisible()
+  await enterPin(phone, '407182')
+  await expect(phone.getByRole('button', { name: 'Take payment for ₱15.00' })).toBeVisible()
+})
+
+test('an Owner with no PIN who adds a Cashier is told at the counter how to sell again', async ({ browser }) => {
+  const phone = await (await browser.newContext(at('10.0.1.10'))).newPage()
+  await signUpWithStore(phone, { email: 'vicky@example.com', store: 'Aling Vicky Store' })
+  await addCashier(phone, { name: 'Ana', pin: '4071' })
+  await registerAs(phone, 'Phone')
+
+  await expect(phone.getByLabel('PIN for Ana')).toBeVisible()
+  await expect(phone.getByText('The owner has not chosen a PIN yet.')).toBeVisible()
+})
+
 test('an Owner who works alone is not asked for a PIN, and their Sales are theirs', async ({ browser }) => {
   const phone = await (await browser.newContext(at('10.0.1.7'))).newPage()
   await signUpWithStore(phone, { email: 'solo@example.com', store: 'Aling Solo Store' })

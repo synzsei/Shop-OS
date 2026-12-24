@@ -1,4 +1,4 @@
-/** PINs are hashed and checked in the same way on the server and on a Device, which has to work offline (ADR-0003). */
+/** The server hashes PINs, and Devices check them against those hashes, so that they work offline (ADR-0003). */
 
 export type Role = 'owner' | 'manager' | 'cashier'
 

@@ -14,7 +14,7 @@ export default function AddCashierPage() {
         action={addCashierAction}
         submit={text.add}
         name={{ label: text.name, saved: '' }}
-        pin={{ label: text.pin, hint: text.pinHint, digits, invalid: text.pinInvalid(digits) }}
+        pin={{ label: text.pin, hint: text.pinHint(digits), digits, invalid: text.pinInvalid(digits) }}
       />
     </StoreScreen>
   )

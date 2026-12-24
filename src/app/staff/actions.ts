@@ -27,7 +27,7 @@ function stateAfter(changed: { ok: true } | { ok: false; error: Refusal }, form:
     return 'saved'
   }
   if (changed.error === 'no-such-person') notFound()
-  // These forms are only shown to an Owner.
+  // What only an Owner may do is only shown to one.
   if (changed.error === 'not-the-owner') throw new Error(changed.error)
   return { error: changed.error, name: typedIn(form, 'name') }
 }

@@ -217,9 +217,11 @@ export const person = pgTable(
     userId: uuid(),
     /** Only a Cashier's. */
     name: text(),
+    /** A new one for each PIN, so that nothing that happened to an earlier one counts against it. */
+    pinId: uuid(),
     /** Made by `hashPin`. Null until an Owner or Manager chooses a PIN. */
     pinHash: text(),
-    /** Goes up when the PIN is unlocked or replaced. Wrong tries, and the lock they lead to, only count in their round. */
+    /** Goes up when the PIN is unlocked. Wrong tries, and the lock they lead to, only count in their round. */
     pinRound: integer().notNull().default(0),
     pinLockedAt: at(),
     /** A person is deactivated and never deleted, so that what they did still shows who did it. */
@@ -235,6 +237,7 @@ export const person = pgTable(
     unique().on(table.storeId, table.id),
     unique().on(table.storeId, table.userId),
     check('person_only_cashier_named_here', sql`(${table.userId} is null) = (${table.name} is not null)`),
+    check('person_pin_whole', sql`(${table.pinId} is null) = (${table.pinHash} is null)`),
     check('person_cashier_has_pin', sql`${table.userId} is not null or ${table.pinHash} is not null`),
     storeSeparation(table.storeId),
   ],
@@ -441,7 +444,7 @@ export const saleLine = pgTable(
   ],
 )
 
-/** Every time a PIN was locked or unlocked, at a Device or from an owner screen. */
+/** Every time a PIN was locked, or unlocked by someone. Giving a new PIN ends a lock too, but is not kept here. */
 export const pinEvent = pgTable(
   'pin_event',
   {

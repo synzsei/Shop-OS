@@ -1,2 +1,0 @@
-ALTER TABLE "sale" ADD COLUMN "sold_by" uuid;--> statement-breakpoint
-ALTER TABLE "sale" ADD CONSTRAINT "sale_seller_fk" FOREIGN KEY ("store_id","sold_by") REFERENCES "public"."person"("store_id","id") ON DELETE no action ON UPDATE no action;

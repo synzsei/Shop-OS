@@ -9,7 +9,7 @@ import { viewStore } from '@/server/operations'
 /** What every owner screen past the first one has: the Store's name, a way back and a title. */
 export async function StoreScreen({ title, back, children }: {
   title: string
-  back: { href: '/' | '/products' | '/devices'; words: string }
+  back: { href: '/' | '/products' | '/staff' | '/devices'; words: string }
   children: ReactNode
 }) {
   const store = await viewStore(appDeps(), await currentStoreActor())

@@ -22,5 +22,16 @@ function operationFor<Actor extends { storeId: string }>() {
  */
 export const storeOperation = operationFor<StoreActor>()
 
-/** The same for counter work, which is all that a registered Device may do. Nothing it returns may have a cost in it. */
+type NotTheOwner = { ok: false; error: 'not-the-owner' }
+
+/** The same for what only an Owner may do, such as managing staff. Anyone else is refused before any of it happens. */
+export const ownerOperation = <Input extends unknown[], Result>(
+  work: (context: StoreContext<StoreActor>, ...input: Input) => Promise<Result>,
+) =>
+  storeOperation(
+    async (context, ...input: Input): Promise<Result | NotTheOwner> =>
+      context.actor.role === 'owner' ? work(context, ...input) : { ok: false, error: 'not-the-owner' },
+  )
+
+/** The same as `storeOperation` for counter work, which is all that a registered Device may do. Nothing it returns may have a cost in it. */
 export const deviceOperation = operationFor<DeviceActor>()

@@ -15,7 +15,7 @@ const mostSentAtOnce = 100
  */
 async function recordSale(
   database: DeviceDatabase,
-  sale: Pick<SaleEntry, 'lines' | 'cashReceivedCentavos'>,
+  sale: Pick<SaleEntry, 'soldBy' | 'lines' | 'cashReceivedCentavos'>,
 ): Promise<number> {
   return database.transaction('rw', database.leftOff, database.queue, async () => {
     const leftOff = await database.leftOff.get(onlyOne)
@@ -54,9 +54,12 @@ async function sendWaiting(database: DeviceDatabase): Promise<boolean> {
   }
 }
 
+/** How much has not been sent yet. Not everything is a Sale. */
+export type HowMuchWaiting = { sales: number; all: number }
+
 /**
- * Sends what is waiting for as long as the screen is open. Returns how many entries that is, or undefined for the moment
- * before it is known, whether they got through the last time, and how to record a Sale, which is then sent at once.
+ * Sends what is waiting for as long as the screen is open. Returns how much that is, or undefined for the moment before
+ * it is known, whether they got through the last time, and how to record a Sale, which is then sent at once.
  */
 export function useOutgoingQueue(database: DeviceDatabase) {
   // Otherwise the browser may clear Sales that are still waiting when the phone runs short of space.
@@ -65,7 +68,13 @@ export function useOutgoingQueue(database: DeviceDatabase) {
   const [gotThrough, setGotThrough] = useState(true)
   const sendNow = useRegularly(useCallback(async () => setGotThrough(await sendWaiting(database)), [database]))
   return {
-    waiting: useLiveQuery(() => database.queue.count(), [database]),
+    waiting: useLiveQuery(
+      async (): Promise<HowMuchWaiting> => ({
+        sales: await database.queue.where('entry.kind').equals('sale').count(),
+        all: await database.queue.count(),
+      }),
+      [database],
+    ),
     gotThrough,
     sendNow,
     async recordSale(sale: Parameters<typeof recordSale>[1]) {

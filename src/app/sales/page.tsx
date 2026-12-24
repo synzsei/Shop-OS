@@ -18,7 +18,9 @@ export default async function SalesPage() {
               <span>{sale.saleNumber}</span>
               <span>{pesosToRead(sale.totalCentavos)}</span>
             </span>
-            <span className="text-ink-soft block text-sm">{timeToRead(sale.soldAt)}</span>
+            <span className="text-ink-soft block text-sm wrap-anywhere">
+              {text.madeBy(sale.soldBy ?? text.unknownSeller, timeToRead(sale.soldAt))}
+            </span>
             {sale.lines.map((line) => (
               <span key={line.id} className="block wrap-anywhere">
                 {text.line(line.count, line.productName)}

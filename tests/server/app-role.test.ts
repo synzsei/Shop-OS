@@ -30,6 +30,9 @@ test.each([
   ['delete what was in a Sale', sql`delete from sale_line`, 'permission denied'],
   ['change a Shift', sql`update shift set opened_at = now()`, 'permission denied'],
   ['delete a Shift', sql`delete from shift`, 'permission denied'],
+  ['delete a person', sql`delete from person`, 'permission denied'],
+  ['change who unlocked a PIN', sql`update pin_event set approved_by = null`, 'permission denied'],
+  ['erase who unlocked a PIN', sql`delete from pin_event`, 'permission denied'],
   ['empty every Sale at once', sql`truncate sale cascade`, 'permission denied'],
 ])('the role cannot %s', async (_what, trick, refusal) => {
   await newOwner(deps, 'Aling Nena Store')

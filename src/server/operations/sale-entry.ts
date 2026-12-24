@@ -1,5 +1,5 @@
 import { mostCentavos } from '@/money'
-import { isId } from './is-id'
+import { isIdText, isTime, isWhole, type Loose, mostWhole } from './entry-values'
 
 /** A Sale as its Device recorded it. Devices keep these until they are sent, so an old shape can still arrive. */
 export type SaleEntry = {
@@ -9,24 +9,13 @@ export type SaleEntry = {
   number: number
   /** By the Device's clock, as an ISO 8601 time. */
   soldAt: string
+  /** The ID of who made it. Missing only if the Device did not know yet who may sell. */
+  soldBy?: string
   /** The Shift it was made in. The first Sale to arrive from a Shift brings the Shift with it. */
   shift: { id: string; openedAt: string }
   lines: { sellingUnitId: string; count: number; priceCentavos: number }[]
   cashReceivedCentavos: number
 }
-
-/** The largest whole number that the database's columns hold. */
-export const mostWhole = 2_147_483_647
-
-type Loose<Shape> = { [Key in keyof Shape]?: unknown } | null | undefined
-
-const isWhole = (value: unknown, least: number, most: number) =>
-  Number.isInteger(value) && Number(value) >= least && Number(value) <= most
-
-/** A clock that has lost its time starts again from 1970, so no time is earlier. */
-const isTime = (value: unknown) => typeof value === 'string' && /^\d{4}-/.test(value) && Date.parse(value) >= 0
-
-const isIdText = (value: unknown) => typeof value === 'string' && isId(value)
 
 function isLine(value: unknown) {
   const line = value as Loose<SaleEntry['lines'][number]>
@@ -47,6 +36,7 @@ export function parseSaleEntry(sent: unknown): SaleEntry | null {
     isIdText(entry.id) &&
     isWhole(entry.number, 1, mostWhole) &&
     isTime(entry.soldAt) &&
+    (entry.soldBy === undefined || isIdText(entry.soldBy)) &&
     isIdText(shift?.id) &&
     isTime(shift?.openedAt) &&
     Array.isArray(entry.lines) &&

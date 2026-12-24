@@ -6,10 +6,13 @@ import type { Deps } from '@/server/deps'
 import { type DeviceActor, deviceCookieName, deviceFrom } from '@/server/device'
 import { type Login, loginFrom, type StoreActor } from '@/server/login'
 import {
+  addCashier,
   addProduct,
   createStore,
   editProduct,
   fetchCatalogue,
+  type PinLockedEntry,
+  type PinUnlockedEntry,
   type ProductInput,
   recordEntries,
   registerDevice,
@@ -127,6 +130,13 @@ export async function newDevice(deps: Deps, { email, name = 'Counter phone' }: {
   return { browser, actor, credential: registered.credential }
 }
 
+/** Adds a Cashier who is expected to be accepted, and gives their ID. */
+export async function addedCashier(deps: Deps, owner: StoreActor, input: { name: string; pin: string }) {
+  const added = await addCashier(deps, owner, input)
+  if (!added.ok) throw new Error(added.error)
+  return added.personId
+}
+
 /** Adds a Product that is expected to be accepted, and gives its ID. */
 export async function addedProduct(deps: Deps, actor: StoreActor, input: ProductInput) {
   const added = await addProduct(deps, actor, input)
@@ -149,6 +159,16 @@ export function saleEntry(sale: Pick<SaleEntry, 'lines' | 'cashReceivedCentavos'
   return { kind: 'sale', id: randomUUID(), number: 1, soldAt, shift: { id: randomUUID(), openedAt: soldAt }, ...sale }
 }
 
+/** A PIN locked by too many wrong tries, as a Device records it. It is in its first round unless the test says otherwise. */
+export function pinLockedEntry(personId: string, { round = 0 } = {}): PinLockedEntry {
+  return { kind: 'pin-locked', id: randomUUID(), personId, round, lockedAt: '2027-01-15T07:40:00+08:00' }
+}
+
+/** The same PIN unlocked at the counter. */
+export function pinUnlockedEntry(personId: string, approval: PinUnlockedEntry['approval']): PinUnlockedEntry {
+  return { kind: 'pin-unlocked', id: randomUUID(), personId, round: 0, approval }
+}
+
 /** An Owner whose Store has a row in every table a Store owns. Each row's words include the Store's name. */
 export async function newOwnerWithRecords(deps: Deps, storeName: string) {
   const owner = await newOwner(deps, storeName)
@@ -158,7 +178,9 @@ export async function newOwnerWithRecords(deps: Deps, storeName: string) {
   const device = await newDevice(deps, { email: owner.email, name: `${storeName} phone` })
   const unitId = await unitSoldBy(deps, device.actor, productId)
   const lines = [{ sellingUnitId: unitId, count: 1, priceCentavos: 5400 }]
-  const sale = saleEntry({ lines, cashReceivedCentavos: 6000 })
-  await recordEntries(deps, device.actor, { entries: [sale] })
-  return { ...owner, productId, device: device.actor, deviceCredential: device.credential, sale }
+  const cashierId = await addedCashier(deps, owner.actor, { name: `${storeName} cashier`, pin: '4071' })
+  const sale = saleEntry({ lines, cashReceivedCentavos: 6000, soldBy: cashierId })
+  const lock = pinLockedEntry(cashierId)
+  await recordEntries(deps, device.actor, { entries: [sale, lock] })
+  return { ...owner, cashierId, lock, productId, device: device.actor, deviceCredential: device.credential, sale }
 }

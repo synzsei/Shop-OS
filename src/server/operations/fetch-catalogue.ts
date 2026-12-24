@@ -1,8 +1,22 @@
 import { createHash } from 'node:crypto'
 import { desc, eq, isNull, max, sql } from 'drizzle-orm'
 import { product, sale, sellingUnit, shift, store } from '@/db/schema'
+import type { Role } from '@/pin'
+import { activeStaff, chosenName, roleOf } from './person'
 import type { SaleEntry } from './sale-entry'
 import { type DeviceContext, deviceOperation } from './store-operation'
+
+/** Someone who may sell, with what a Device needs to check their PIN without the server (ADR-0003). */
+export type DevicePerson = {
+  id: string
+  /** Null for an Owner or Manager who has not given one. They have no PIN yet either. */
+  name: string | null
+  role: Role
+  pinHash: string | null
+  /** Which round of tries the PIN is in, as the server knows it. */
+  pinRound: number
+  pinLocked: boolean
+}
 
 /** What a Device sells from. It never has a cost in it, because anyone at the Device could read it (ADR-0005). */
 export type Catalogue = {
@@ -11,6 +25,8 @@ export type Catalogue = {
   storeName: string
   /** How many days the Device may go on selling without the server. */
   offlineLimitDays: number
+  /** Who may sell. */
+  people: DevicePerson[]
   products: {
     id: string
     name: string
@@ -50,7 +66,18 @@ export const fetchCatalogue = deviceOperation(
       orderBy: [sql`lower(${product.name})`, product.id],
     })
 
-    const content = { ...current, products }
+    const people = (await activeStaff(tx)).map(
+      (person): DevicePerson => ({
+        id: person.id,
+        name: chosenName(person),
+        role: roleOf(person),
+        pinHash: person.pinHash,
+        pinRound: person.pinRound,
+        pinLocked: person.pinLockedAt !== null,
+      }),
+    )
+
+    const content = { ...current, people, products }
     const version = createHash('sha256').update(JSON.stringify(content)).digest('hex')
     if (version === have) return { changed: false }
     return { changed: true, version, leftOff: await findLeftOff(context), ...content }

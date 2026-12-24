@@ -34,6 +34,7 @@ test('a Device gets its Store and what the Store sells, by name', async () => {
     storeName: 'Aling Nena Store',
     offlineLimitDays: 7,
     leftOff: { lastNumber: 0, shift: null },
+    people: [{ id: expect.any(String), name: null, role: 'owner', pinHash: null, pinRound: 0, pinLocked: false }],
     products: [
       {
         id: riceId,

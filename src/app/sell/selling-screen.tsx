@@ -21,6 +21,9 @@ import { maySellOfflineHere, useMaySellOffline } from './may-sell-offline'
 import { useOfflineLimit } from './offline-limit'
 import { useOutgoingQueue } from './outgoing-queue'
 import { Payment } from './payment'
+import { usePins } from './pins'
+import { useSeller } from './seller'
+import { SwitchPerson } from './switch-person'
 import { SyncStatus } from './sync-status'
 
 /** A mini mart's whole catalogue is too long a list for a cheap phone. */
@@ -41,6 +44,9 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
   const maySellOffline = useMaySellOffline()
   // A copy from before there was a limit in it is replaced as soon as there is internet.
   const { stopped, stoppedNow, warnOf } = useOfflineLimit(database, copy?.offlineLimitDays ?? longestOfflineDays)
+  const pins = usePins(database, { sendNow, checkNow })
+  const { seller, mustAsk, isAlone, hasGivenPin } = useSeller(copy?.people)
+  const [switching, setSwitching] = useState(false)
   const [cart, setCart] = useState<Cart>([])
   const [paying, setPaying] = useState(false)
   const [finished, setFinished] = useState<Finished>()
@@ -53,12 +59,19 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
     window.scrollTo(0, 0)
   }
 
+  function startSwitching() {
+    // A Cashier may just have been given a new PIN.
+    void checkNow()
+    setSwitching(true)
+    window.scrollTo(0, 0)
+  }
+
   async function finish(cashReceivedCentavos: number) {
     if (stoppedNow()) return
     // What the screen knows may be a minute old.
     if (!maySellOffline && !(await checkNow())) return
     const lines = cart.map(({ sellingUnitId, count, priceCentavos }) => ({ sellingUnitId, count, priceCentavos }))
-    const number = await recordSale({ lines, cashReceivedCentavos })
+    const number = await recordSale({ soldBy: seller?.id, lines, cashReceivedCentavos })
     setFinished({
       saleNumber: saleNumberToRead(prefix, number),
       changeCentavos: cashReceivedCentavos - totalOf(cart),
@@ -96,6 +109,24 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
         </>
       )
     }
+    // The cart is kept here too.
+    if (copy?.people && (mustAsk || switching)) {
+      return (
+        <>
+          <SwitchPerson
+            text={text.pins}
+            people={copy.people}
+            pins={pins}
+            onSwitched={(person) => {
+              hasGivenPin(person)
+              setSwitching(false)
+            }}
+            onBack={mustAsk ? undefined : () => setSwitching(false)}
+          />
+          <ToOwner />
+        </>
+      )
+    }
     if (paying && cart.length > 0) {
       return (
         <Payment
@@ -113,6 +144,16 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
           <h1 className="text-2xl font-bold">{text.sellingScreen.title}</h1>
           <p className="text-ink-soft">{text.sellingScreen.device(prefix)}</p>
         </div>
+        {seller?.name && !isAlone && (
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <p className="text-lg font-semibold wrap-anywhere">{text.pins.selling(seller.name)}</p>
+            <span className="shrink-0">
+              <Button look="quiet" onClick={startSwitching}>
+                {text.pins.switch}
+              </Button>
+            </span>
+          </div>
+        )}
         <div role="status">
           {copy === null && (
             <p className="text-ink-soft text-lg">
@@ -125,9 +166,7 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
         {copy && (copy.products.length > 0 || cart.length > 0) && (
           <Choosing products={copy.products} cart={cart} onChange={setCart} onPay={() => payFor(true)} />
         )}
-        <div className="mt-10">
-          <TextLink href="/sign-in">{text.sellingScreen.toOwner}</TextLink>
-        </div>
+        <ToOwner />
       </>
     )
   }
@@ -150,6 +189,14 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
     >
       {screen()}
     </Screen>
+  )
+}
+
+function ToOwner() {
+  return (
+    <div className="mt-10">
+      <TextLink href="/sign-in">{getText().sellingScreen.toOwner}</TextLink>
+    </div>
   )
 }
 

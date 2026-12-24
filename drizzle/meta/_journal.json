@@ -71,6 +71,41 @@
       "when": 1798135916211,
       "tag": "0009_offline_limit_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798153105204,
+      "tag": "0010_people",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798153105677,
+      "tag": "0011_person_rights",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798153195796,
+      "tag": "0012_sale_seller",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798153265466,
+      "tag": "0013_pin_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798153265948,
+      "tag": "0014_pin_event_rights",
+      "breakpoints": true
     }
   ]
 }

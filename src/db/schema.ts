@@ -1,5 +1,19 @@
-import { sql } from 'drizzle-orm'
-import { type AnyPgColumn, boolean, index, pgPolicy, pgRole, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { relations, sql } from 'drizzle-orm'
+import {
+  type AnyPgColumn,
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgPolicy,
+  pgRole,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core'
 
 /** The role the app connects as. `migrateDatabase` creates it, so migrations only refer to it. */
 export const appRole = pgRole('shop_os_app').existing()
@@ -16,6 +30,8 @@ const storeSeparation = (storeId: AnyPgColumn) =>
 
 const id = () => uuid().primaryKey().defaultRandom()
 const at = () => timestamp({ withTimezone: true })
+/** Money is always whole centavos. */
+const centavos = () => integer()
 
 // --- Logins. These belong to a person, who may belong to several Stores, so they have no store_id. ---
 
@@ -157,3 +173,84 @@ export const invitation = pgTable(
   },
   (table) => [index().on(table.storeId), index().on(table.email), storeSeparation(table.storeId)],
 )
+
+export const product = pgTable(
+  'product',
+  {
+    id: id(),
+    storeId: uuid()
+      .notNull()
+      .references(() => store.id),
+    name: text().notNull(),
+    category: text(),
+    /** What the Owner says one smallest unit costs. Null is unknown, never free. */
+    costCentavos: centavos(),
+    /** A Product is hidden and never deleted, so that what refers to it stays whole. */
+    hiddenAt: at(),
+    createdAt: at().notNull(),
+  },
+  (table) => [
+    // For foreign keys that include the Store. It also indexes store_id.
+    unique().on(table.storeId, table.id),
+    check('product_cost_not_negative', sql`${table.costCentavos} >= 0`),
+    storeSeparation(table.storeId),
+  ],
+)
+
+export const sellingUnit = pgTable(
+  'selling_unit',
+  {
+    id: id(),
+    storeId: uuid().notNull(),
+    productId: uuid().notNull(),
+    /** How many of the Product's smallest unit it holds. */
+    size: integer().notNull(),
+    priceCentavos: centavos().notNull(),
+    createdAt: at().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'selling_unit_product_fk',
+      columns: [table.storeId, table.productId],
+      foreignColumns: [product.storeId, product.id],
+    }),
+    unique().on(table.storeId, table.id),
+    index().on(table.storeId, table.productId),
+    check('selling_unit_size_positive', sql`${table.size} > 0`),
+    check('selling_unit_price_not_negative', sql`${table.priceCentavos} >= 0`),
+    storeSeparation(table.storeId),
+  ],
+)
+
+/** History: the app's role can add to it and never change it. */
+export const priceChange = pgTable(
+  'price_change',
+  {
+    id: id(),
+    storeId: uuid().notNull(),
+    sellingUnitId: uuid().notNull(),
+    oldPriceCentavos: centavos().notNull(),
+    newPriceCentavos: centavos().notNull(),
+    changedBy: uuid()
+      .notNull()
+      .references(() => user.id),
+    changedAt: at().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'price_change_selling_unit_fk',
+      columns: [table.storeId, table.sellingUnitId],
+      foreignColumns: [sellingUnit.storeId, sellingUnit.id],
+    }),
+    index().on(table.storeId, table.sellingUnitId),
+    storeSeparation(table.storeId),
+  ],
+)
+
+export const productRelations = relations(product, ({ many }) => ({ sellingUnits: many(sellingUnit) }))
+export const sellingUnitRelations = relations(sellingUnit, ({ one }) => ({
+  product: one(product, {
+    fields: [sellingUnit.storeId, sellingUnit.productId],
+    references: [product.storeId, product.id],
+  }),
+}))

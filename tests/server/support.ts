@@ -3,7 +3,7 @@ import { connect } from '@/db/client'
 import { createAuth, handleAuthRequest } from '@/server/auth'
 import type { Deps } from '@/server/deps'
 import { type Login, loginFrom } from '@/server/login'
-import { createStore } from '@/server/operations'
+import { addProduct, createStore, editProduct } from '@/server/operations'
 import { appUrlFor } from '../support/database'
 
 const baseUrl = 'http://shop-os.test'
@@ -86,4 +86,14 @@ export async function newOwner(deps: Deps, storeName: string) {
   const created = await createStore(deps, await signedInLogin(browser), { name: storeName })
   if (!created.ok) throw new Error(created.error)
   return { browser, email, actor: await storeActor(browser) }
+}
+
+/** An Owner whose Store has a row in every table a Store owns. Each row's words include the Store's name. */
+export async function newOwnerWithRecords(deps: Deps, storeName: string) {
+  const owner = await newOwner(deps, storeName)
+  const details = { name: `${storeName} rice`, category: `${storeName} food`, cost: '45' }
+  const added = await addProduct(deps, owner.actor, { ...details, price: '52' })
+  if (!added.ok) throw new Error(added.error)
+  await editProduct(deps, owner.actor, { ...details, productId: added.productId, price: '54' })
+  return { ...owner, productId: added.productId }
 }

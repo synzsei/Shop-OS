@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
-import { isNull, sql } from 'drizzle-orm'
-import { product, sellingUnit, store } from '@/db/schema'
-import { deviceOperation } from './store-operation'
+import { desc, eq, isNull, max, sql } from 'drizzle-orm'
+import { product, sale, sellingUnit, shift, store } from '@/db/schema'
+import type { SaleEntry } from './sale-entry'
+import { type DeviceContext, deviceOperation } from './store-operation'
 
 /** What a Device sells from. It never has a cost in it, because anyone at the Device could read it (ADR-0005). */
 export type Catalogue = {
@@ -16,14 +17,21 @@ export type Catalogue = {
   }[]
 }
 
-export type FetchCatalogueResult = { changed: false } | ({ changed: true } & Catalogue)
+/**
+ * How far the Device's own Sales had got, as far as the server knows. A browser can clear what a Device keeps and
+ * still be that Device, and it must then go on from here and not number its Sales from 1 again.
+ */
+export type LeftOff = { number: number; shift: SaleEntry['shift'] | null }
+
+export type FetchCatalogueResult = { changed: false } | ({ changed: true; leftOff: LeftOff } & Catalogue)
 
 /**
  * The whole catalogue that is for sale, unless the version the Device already has is still right. Devices ask often,
  * and many pay for their data.
  */
 export const fetchCatalogue = deviceOperation(
-  async ({ tx }, { have }: { have: string | null }): Promise<FetchCatalogueResult> => {
+  async (context, { have }: { have: string | null }): Promise<FetchCatalogueResult> => {
+    const { tx } = context
     const [current] = await tx.select({ storeName: store.name }).from(store)
     if (!current) throw new Error('The current Store does not exist')
     const products = await tx.query.product.findMany({
@@ -40,6 +48,19 @@ export const fetchCatalogue = deviceOperation(
 
     const content = { ...current, products }
     const version = createHash('sha256').update(JSON.stringify(content)).digest('hex')
-    return version === have ? { changed: false } : { changed: true, version, ...content }
+    if (version === have) return { changed: false }
+    return { changed: true, version, leftOff: await findLeftOff(context), ...content }
   },
 )
+
+async function findLeftOff({ tx, actor }: DeviceContext): Promise<LeftOff> {
+  const [last] = await tx.select({ number: max(sale.number) }).from(sale).where(eq(sale.deviceId, actor.deviceId))
+  // Nothing closes a Shift yet, so the latest one is still open.
+  const [open] = await tx
+    .select({ id: shift.id, openedAt: shift.openedAt })
+    .from(shift)
+    .where(eq(shift.deviceId, actor.deviceId))
+    .orderBy(desc(shift.openedAt))
+    .limit(1)
+  return { number: last?.number ?? 0, shift: open ? { id: open.id, openedAt: open.openedAt.toISOString() } : null }
+}

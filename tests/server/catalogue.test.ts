@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import type { DeviceActor } from '@/server/device'
 import * as operations from '@/server/operations'
-import { addedProduct, newDevice, newOwner, serverAt } from './support'
+import { addedProduct, newDevice, newOwner, saleEntry, serverAt, unitSoldBy } from './support'
 
-const { editProduct, fetchCatalogue, setProductHidden } = operations
+const { editProduct, fetchCatalogue, recordEntries, setProductHidden } = operations
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
 
@@ -32,6 +32,7 @@ test('a Device gets its Store and what the Store sells, by name', async () => {
     changed: true,
     version: expect.any(String),
     storeName: 'Aling Nena Store',
+    leftOff: { number: 0, shift: null },
     products: [
       {
         id: riceId,
@@ -69,6 +70,19 @@ test('a hidden Product is not sent to a Device until it is shown again', async (
   expect(await names()).toEqual(['rice', 'Sardines 155g'])
 })
 
+test('a Device that has lost what it kept is told its own last Sale Number and Shift', async () => {
+  const { actor: owner, email } = await newOwner(deps, 'Aling Nena Store')
+  const [{ actor: phone }, { actor: tablet }] = [await newDevice(deps, { email }), await newDevice(deps, { email })]
+  const sellingUnitId = await unitSoldBy(deps, phone, await addedProduct(deps, owner, sardines))
+  const shift = { id: crypto.randomUUID(), openedAt: '2027-01-15T07:00:00.000Z' }
+  const lines = [{ sellingUnitId, count: 1, priceCentavos: 2500 }]
+  const entries = [41, 42, 40].map((number) => saleEntry({ number, shift, lines, cashReceivedCentavos: 2500 }))
+  await recordEntries(deps, phone, { entries })
+
+  expect((await wholeCatalogue(phone)).leftOff).toEqual({ number: 42, shift })
+  expect((await wholeCatalogue(tablet)).leftOff).toEqual({ number: 0, shift: null })
+})
+
 describe('a Device that already has a copy', () => {
   test('is sent nothing more until something it sells changes', async () => {
     const { owner, device } = await storeWithDevice()
@@ -80,6 +94,17 @@ describe('a Device that already has a copy', () => {
     await editProduct(deps, owner, { ...sardines, productId, shownPriceCentavos: 2500, price: '26.50' })
     const fetched = await fetchCatalogue(deps, device, { have: version })
     expect(fetched).toMatchObject({ changed: true, products: [{ sellingUnits: [{ priceCentavos: 2650 }] }] })
+  })
+
+  test('is sent nothing more because it has sold something', async () => {
+    const { owner, device } = await storeWithDevice()
+    const sellingUnitId = await unitSoldBy(deps, device, await addedProduct(deps, owner, sardines))
+    const { version } = await wholeCatalogue(device)
+
+    const lines = [{ sellingUnitId, count: 1, priceCentavos: 2500 }]
+    await recordEntries(deps, device, { entries: [saleEntry({ lines, cashReceivedCentavos: 2500 })] })
+
+    expect(await fetchCatalogue(deps, device, { have: version })).toEqual({ changed: false })
   })
 
   test('cannot tell from it that a cost has changed', async () => {
@@ -102,18 +127,23 @@ type ForDevices = {
  * JOIN HERE. Every operation a Device may use has an entry that returns what the Device is sent, and leaving one out
  * is a type error. So is adding one that a Device may not use, which is all but counter work.
  */
-const sentToDevice: Record<ForDevices, (device: DeviceActor) => Promise<unknown>> = {
+const sentToDevice: Record<ForDevices, (device: DeviceActor, sellingUnitId: string) => Promise<unknown>> = {
   fetchCatalogue: (device) => fetchCatalogue(deps, device, { have: null }),
+  recordEntries: (device, sellingUnitId) => {
+    const lines = [{ sellingUnitId, count: 1, priceCentavos: 2500 }]
+    return recordEntries(deps, device, { entries: [saleEntry({ lines, cashReceivedCentavos: 2500 })] })
+  },
 }
 
 test.each(Object.entries(sentToDevice))('%s sends a Device no cost', async (_name, send) => {
   const { owner, device } = await storeWithDevice()
   // Digits that are in no price, name or size here.
-  await addedProduct(deps, owner, { ...sardines, cost: '7777.77' })
+  const productId = await addedProduct(deps, owner, { ...sardines, cost: '7777.77' })
 
-  const sent = JSON.stringify(await send(device))
+  const sent = JSON.stringify(await send(device, await unitSoldBy(deps, device, productId)))
 
-  expect(sent).toContain('Sardines 155g')
+  // Proof that the operation had something to send.
+  expect(sent).toMatch(/Sardines 155g|"ok":true/)
   // The digits could turn up in an ID or a version by chance, so only a whole number counts.
   expect(sent).not.toMatch(/\b7777\.?77\b/)
   expect(sent).not.toMatch(/cost/i)

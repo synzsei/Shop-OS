@@ -1,0 +1,25 @@
+import Dexie, { type Table } from 'dexie'
+import type { Catalogue, LeftOff, SaleEntry } from '@/server/operations'
+
+/** There is only ever one of some records, and it is kept under this key. */
+export const onlyOne = 'current'
+
+/** Something this Device recorded that the server has not yet confirmed. */
+export type Waiting = { place: number; entry: SaleEntry }
+
+/** What is kept on the Device. It is named after the Device, so registering again never shows an earlier Store's. */
+export class DeviceDatabase extends Dexie {
+  /** The whole catalogue is one record, so that it is replaced all at once or not at all. */
+  declare catalogue: Table<Catalogue, typeof onlyOne>
+  /** How far this Device's own Sales have got. */
+  declare leftOff: Table<LeftOff, typeof onlyOne>
+  /** The outgoing queue, in the order things were recorded. */
+  declare queue: Table<Waiting, number, Omit<Waiting, 'place'>>
+
+  constructor(readonly deviceId: string) {
+    // Strict, so that a Sale said to be recorded is really on the disk, even if the battery dies the next moment.
+    super(`shop-os-${deviceId}`, { chromeTransactionDurability: 'strict' })
+    this.version(1).stores({ catalogue: '' })
+    this.version(2).stores({ leftOff: '', queue: '++place' })
+  }
+}

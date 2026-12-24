@@ -16,3 +16,21 @@ export async function signUpWithStore(page: Page, { email, store }: { email: str
   await page.getByRole('button', { name: 'Create store' }).click()
   await expect(page.getByRole('heading', { name: store })).toBeVisible()
 }
+
+/** Adds a Product as the Owner signed in on this page. */
+export async function addProduct(page: Page, product: { name: string; price: string; cost: string }) {
+  await page.goto('/products/new')
+  await page.getByLabel('Name', { exact: true }).fill(product.name)
+  await page.getByLabel('Price').fill(product.price)
+  await page.getByLabel('Cost').fill(product.cost)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page).toHaveURL('/products')
+}
+
+/** Registers this browser as a Device, which ends on its selling screen. */
+export async function registerAs(page: Page, name: string) {
+  await page.goto('/devices/new')
+  await page.getByLabel('Device name').fill(name)
+  await page.getByRole('button', { name: 'Register this device' }).click()
+  await expect(page).toHaveURL('/sell')
+}

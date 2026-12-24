@@ -9,6 +9,7 @@ import {
   pgPolicy,
   pgRole,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -180,6 +181,7 @@ export const device = pgTable(
       columns: [table.storeId, table.branchId],
       foreignColumns: [branch.storeId, branch.id],
     }),
+    unique().on(table.storeId, table.id),
     unique().on(table.storeId, table.prefix),
     storeSeparation(table.storeId),
     // A Device has to be recognised before any Store is current.
@@ -284,10 +286,125 @@ export const priceChange = pgTable(
   ],
 )
 
+// --- What Devices record. All of it is history, which the app's role can add to and never change. ---
+// A Device makes the IDs (ADR-0002), so each is only unique within its Store. Nothing here can then be refused, or
+// found out about, because another Store has used the same ID.
+
+export const shift = pgTable(
+  'shift',
+  {
+    id: uuid().notNull(),
+    storeId: uuid().notNull(),
+    branchId: uuid().notNull(),
+    deviceId: uuid().notNull(),
+    /** By the Device's clock. */
+    openedAt: at().notNull(),
+    arrivedAt: at().notNull(),
+  },
+  (table) => [
+    // It includes the Device, so that no Device can sell in another's Shift.
+    primaryKey({ name: 'shift_pk', columns: [table.storeId, table.deviceId, table.id] }),
+    foreignKey({
+      name: 'shift_branch_fk',
+      columns: [table.storeId, table.branchId],
+      foreignColumns: [branch.storeId, branch.id],
+    }),
+    foreignKey({
+      name: 'shift_device_fk',
+      columns: [table.storeId, table.deviceId],
+      foreignColumns: [device.storeId, device.id],
+    }),
+    storeSeparation(table.storeId),
+  ],
+)
+
+export const sale = pgTable(
+  'sale',
+  {
+    id: uuid().notNull(),
+    storeId: uuid().notNull(),
+    branchId: uuid().notNull(),
+    deviceId: uuid().notNull(),
+    shiftId: uuid().notNull(),
+    /** The 123 in A-000123. Not unique, because a Sale is never refused, even if its Device has lost count. */
+    number: integer().notNull(),
+    /** By the Device's clock, which may be wrong. */
+    soldAt: at().notNull(),
+    arrivedAt: at().notNull(),
+    totalCentavos: centavos().notNull(),
+    /** What the buyer handed over, before change. */
+    cashReceivedCentavos: centavos().notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'sale_pk', columns: [table.storeId, table.id] }),
+    foreignKey({
+      name: 'sale_branch_fk',
+      columns: [table.storeId, table.branchId],
+      foreignColumns: [branch.storeId, branch.id],
+    }),
+    // A Shift belongs to its Device, so this keeps the Device right too.
+    foreignKey({
+      name: 'sale_shift_fk',
+      columns: [table.storeId, table.deviceId, table.shiftId],
+      foreignColumns: [shift.storeId, shift.deviceId, shift.id],
+    }),
+    index().on(table.storeId, table.soldAt),
+    index().on(table.storeId, table.deviceId, table.number),
+    storeSeparation(table.storeId),
+  ],
+)
+
+export const saleLine = pgTable(
+  'sale_line',
+  {
+    id: id(),
+    storeId: uuid().notNull(),
+    saleId: uuid().notNull(),
+    /** Its place in the Sale, from 1. */
+    place: integer().notNull(),
+    sellingUnitId: uuid().notNull(),
+    /** In the Product's smallest unit, so 2 packs of 20 are 40. */
+    quantity: integer().notNull(),
+    /** What one Selling Unit was sold for, which may no longer be its price. */
+    priceCentavos: centavos().notNull(),
+    amountCentavos: centavos().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'sale_line_sale_fk',
+      columns: [table.storeId, table.saleId],
+      foreignColumns: [sale.storeId, sale.id],
+    }),
+    foreignKey({
+      name: 'sale_line_selling_unit_fk',
+      columns: [table.storeId, table.sellingUnitId],
+      foreignColumns: [sellingUnit.storeId, sellingUnit.id],
+    }),
+    unique().on(table.storeId, table.saleId, table.place),
+    check('sale_line_quantity_positive', sql`${table.quantity} > 0`),
+    storeSeparation(table.storeId),
+  ],
+)
+
 export const productRelations = relations(product, ({ many }) => ({ sellingUnits: many(sellingUnit) }))
 export const sellingUnitRelations = relations(sellingUnit, ({ one }) => ({
   product: one(product, {
     fields: [sellingUnit.storeId, sellingUnit.productId],
     references: [product.storeId, product.id],
+  }),
+}))
+export const saleRelations = relations(sale, ({ one, many }) => ({
+  device: one(device, { fields: [sale.storeId, sale.deviceId], references: [device.storeId, device.id] }),
+  shift: one(shift, {
+    fields: [sale.storeId, sale.deviceId, sale.shiftId],
+    references: [shift.storeId, shift.deviceId, shift.id],
+  }),
+  lines: many(saleLine),
+}))
+export const saleLineRelations = relations(saleLine, ({ one }) => ({
+  sale: one(sale, { fields: [saleLine.storeId, saleLine.saleId], references: [sale.storeId, sale.id] }),
+  sellingUnit: one(sellingUnit, {
+    fields: [saleLine.storeId, saleLine.sellingUnitId],
+    references: [sellingUnit.storeId, sellingUnit.id],
   }),
 }))

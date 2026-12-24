@@ -9,6 +9,7 @@ import type { Deps } from './deps'
 export type DeviceActor = {
   deviceId: string
   storeId: string
+  branchId: string
   prefix: string
 }
 
@@ -28,7 +29,7 @@ export async function deviceFrom({ db }: Pick<Deps, 'db'>, headers: Headers): Pr
   const [found] = await db.transaction(async (tx) => {
     await enterAsDevice(tx, credentialHash)
     return tx
-      .select({ deviceId: device.id, storeId: device.storeId, prefix: device.prefix })
+      .select({ deviceId: device.id, storeId: device.storeId, branchId: device.branchId, prefix: device.prefix })
       .from(device)
       .where(eq(device.credentialHash, credentialHash))
   })

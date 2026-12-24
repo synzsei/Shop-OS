@@ -5,7 +5,16 @@ import { createAuth, handleAuthRequest } from '@/server/auth'
 import type { Deps } from '@/server/deps'
 import { type DeviceActor, deviceCookieName, deviceFrom } from '@/server/device'
 import { type Login, loginFrom, type StoreActor } from '@/server/login'
-import { addProduct, createStore, editProduct, type ProductInput, registerDevice } from '@/server/operations'
+import {
+  addProduct,
+  createStore,
+  editProduct,
+  fetchCatalogue,
+  type ProductInput,
+  recordEntries,
+  registerDevice,
+  type SaleEntry,
+} from '@/server/operations'
 import { appUrlFor } from '../support/database'
 
 const baseUrl = 'http://shop-os.test'
@@ -125,6 +134,21 @@ export async function addedProduct(deps: Deps, actor: StoreActor, input: Product
   return added.productId
 }
 
+/** The ID of a Product's one Selling Unit, as the Device finds it in what it sells. */
+export async function unitSoldBy(deps: Deps, device: DeviceActor, productId: string) {
+  const catalogue = await fetchCatalogue(deps, device, { have: null })
+  const sold = catalogue.changed ? catalogue.products.find(({ id }) => id === productId) : undefined
+  const [unit] = sold?.sellingUnits ?? []
+  if (!unit) throw new Error('The Device does not sell that Product')
+  return unit.id
+}
+
+/** A Sale as a Device records it. It is the first one of a new Shift unless the test says otherwise. */
+export function saleEntry(sale: Pick<SaleEntry, 'lines' | 'cashReceivedCentavos'> & Partial<SaleEntry>): SaleEntry {
+  const { soldAt = '2027-01-15T07:30:00+08:00' } = sale
+  return { kind: 'sale', id: randomUUID(), number: 1, soldAt, shift: { id: randomUUID(), openedAt: soldAt }, ...sale }
+}
+
 /** An Owner whose Store has a row in every table a Store owns. Each row's words include the Store's name. */
 export async function newOwnerWithRecords(deps: Deps, storeName: string) {
   const owner = await newOwner(deps, storeName)
@@ -132,5 +156,9 @@ export async function newOwnerWithRecords(deps: Deps, storeName: string) {
   const productId = await addedProduct(deps, owner.actor, { ...details, price: '52' })
   await editProduct(deps, owner.actor, { ...details, productId, shownPriceCentavos: 5200, price: '54' })
   const device = await newDevice(deps, { email: owner.email, name: `${storeName} phone` })
-  return { ...owner, productId, device: device.actor, deviceCredential: device.credential }
+  const unitId = await unitSoldBy(deps, device.actor, productId)
+  const lines = [{ sellingUnitId: unitId, count: 1, priceCentavos: 5400 }]
+  const sale = saleEntry({ lines, cashReceivedCentavos: 6000 })
+  await recordEntries(deps, device.actor, { entries: [sale] })
+  return { ...owner, productId, device: device.actor, deviceCredential: device.credential, sale }
 }

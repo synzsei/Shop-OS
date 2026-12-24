@@ -5,6 +5,9 @@ import type { StoreActor } from '../login'
 
 type StoreContext<Actor> = { tx: Tx; actor: Actor; now: Date }
 
+/** What the work of an operation for a Device is given. */
+export type DeviceContext = StoreContext<DeviceActor>
+
 function operationFor<Actor extends { storeId: string }>() {
   return <Input extends unknown[], Result>(
     work: (context: StoreContext<Actor>, ...input: Input) => Promise<Result>,

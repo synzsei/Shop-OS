@@ -21,7 +21,7 @@ export type Catalogue = {
  * How far the Device's own Sales had got, as far as the server knows. A browser can clear what a Device keeps and
  * still be that Device, and it must then go on from here and not number its Sales from 1 again.
  */
-export type LeftOff = { number: number; shift: SaleEntry['shift'] | null }
+export type LeftOff = { lastNumber: number; shift: SaleEntry['shift'] | null }
 
 export type FetchCatalogueResult = { changed: false } | ({ changed: true; leftOff: LeftOff } & Catalogue)
 
@@ -62,5 +62,5 @@ async function findLeftOff({ tx, actor }: DeviceContext): Promise<LeftOff> {
     .where(eq(shift.deviceId, actor.deviceId))
     .orderBy(desc(shift.openedAt))
     .limit(1)
-  return { number: last?.number ?? 0, shift: open ? { id: open.id, openedAt: open.openedAt.toISOString() } : null }
+  return { lastNumber: last?.number ?? 0, shift: open ? { id: open.id, openedAt: open.openedAt.toISOString() } : null }
 }

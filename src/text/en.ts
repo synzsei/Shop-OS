@@ -65,6 +65,8 @@ export const en = {
     errors: {
       'name-missing': 'Enter a name for this device.',
       'name-too-long': 'Use a name of 100 characters or fewer.',
+      'sales-waiting':
+        'This device still has sales to send to its other store. Sign out, open its selling screen where there is internet, then try again.',
       unknown: 'That did not go through. Check your internet and try again.',
     },
   },
@@ -103,7 +105,7 @@ export const en = {
     errors: {
       'cash-unreadable': 'Enter the cash received as an amount like 100 or 12.50.',
       'cash-short': 'The cash received does not cover the total.',
-      'not-saved': 'The sale could not be saved on this device, so it is not recorded. Try again.',
+      'not-saved': 'The sale could not be saved on this device, so it is not recorded. Try again, or reload the page.',
     },
   },
   sales: {

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { addProduct, at, registerAs, signUpWithStore } from './support'
+import { addProduct, at, registerAs, signIn, signUpWithStore } from './support'
 
 test.use(at('10.0.0.3'))
 
@@ -22,10 +22,7 @@ test('an Owner registers a phone, which then sells from its own copy of the cata
   const phoneContext = await browser.newContext(at('10.0.0.4'))
   const phone = await phoneContext.newPage()
   await phone.clock.install()
-  await phone.goto('/sign-in')
-  await phone.getByLabel('Email').fill('rosa@example.com')
-  await phone.getByLabel('Password').fill('correct horse battery')
-  await phone.getByRole('button', { name: 'Sign in' }).click()
+  await signIn(phone, 'rosa@example.com')
   // An owner screen with the cost on it, which must not still be there after registering.
   await phone.getByRole('link', { name: 'Products' }).click()
   await phone.getByRole('link', { name: 'Sardines 155g' }).click()

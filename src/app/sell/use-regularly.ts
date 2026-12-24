@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 
 /** How often a Device that is in use talks to the server without being asked to. */
-const every = 60_000
+const workEvery = 60_000
 
 /** Never does the work twice at once. Asked for again meanwhile, it is done once more afterwards. */
 function onceAtATime(work: () => Promise<void>) {
@@ -34,7 +34,7 @@ export function useRegularly(work: () => Promise<void>): () => Promise<void> {
       if (document.visibilityState !== 'hidden') void doNow()
     }
     doUnlessHidden()
-    const timer = setInterval(doUnlessHidden, every)
+    const timer = setInterval(doUnlessHidden, workEvery)
     window.addEventListener('online', doUnlessHidden)
     document.addEventListener('visibilitychange', doUnlessHidden)
     return () => {

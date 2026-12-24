@@ -8,7 +8,8 @@ import { useRegularly } from './use-regularly'
 /** Brings the copy up to date. Returns false when it could not. */
 async function refresh(database: DeviceDatabase): Promise<boolean> {
   try {
-    const have = (await database.catalogue.get(onlyOne))?.version
+    // Without knowing how far it had got, the Device has to ask for everything again.
+    const have = (await database.leftOff.get(onlyOne)) && (await database.catalogue.get(onlyOne))?.version
     const fetched = await askServer<FetchCatalogueResult>(database.deviceId, '/api/catalogue', {
       query: have ? { have } : {},
     })
@@ -20,8 +21,8 @@ async function refresh(database: DeviceDatabase): Promise<boolean> {
       await database.catalogue.put({ version, storeName, products }, onlyOne)
       // What the Device kept itself is never behind. Only one that lost it learns something here.
       const kept = await database.leftOff.get(onlyOne)
-      const number = Math.max(kept?.number ?? 0, leftOff.number)
-      await database.leftOff.put({ number, shift: kept?.shift ?? leftOff.shift }, onlyOne)
+      const lastNumber = Math.max(kept?.lastNumber ?? 0, leftOff.lastNumber)
+      await database.leftOff.put({ lastNumber, shift: kept?.shift ?? leftOff.shift }, onlyOne)
     })
     return true
   } catch {

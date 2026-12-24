@@ -32,7 +32,7 @@ test('a Device gets its Store and what the Store sells, by name', async () => {
     changed: true,
     version: expect.any(String),
     storeName: 'Aling Nena Store',
-    leftOff: { number: 0, shift: null },
+    leftOff: { lastNumber: 0, shift: null },
     products: [
       {
         id: riceId,
@@ -79,8 +79,8 @@ test('a Device that has lost what it kept is told its own last Sale Number and S
   const entries = [41, 42, 40].map((number) => saleEntry({ number, shift, lines, cashReceivedCentavos: 2500 }))
   await recordEntries(deps, phone, { entries })
 
-  expect((await wholeCatalogue(phone)).leftOff).toEqual({ number: 42, shift })
-  expect((await wholeCatalogue(tablet)).leftOff).toEqual({ number: 0, shift: null })
+  expect((await wholeCatalogue(phone)).leftOff).toEqual({ lastNumber: 42, shift })
+  expect((await wholeCatalogue(tablet)).leftOff).toEqual({ lastNumber: 0, shift: null })
 })
 
 describe('a Device that already has a copy', () => {

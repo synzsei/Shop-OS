@@ -17,6 +17,15 @@ export async function signUpWithStore(page: Page, { email, store }: { email: str
   await expect(page.getByRole('heading', { name: store })).toBeVisible()
 }
 
+/** Signs in on this page as an Owner who has a Store. */
+export async function signIn(page: Page, email: string) {
+  await page.goto('/sign-in')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill('correct horse battery')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL('/')
+}
+
 /** Adds a Product as the Owner signed in on this page. */
 export async function addProduct(page: Page, product: { name: string; price: string; cost: string }) {
   await page.goto('/products/new')

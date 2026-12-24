@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { addProduct, at, registerAs, signUpWithStore } from './support'
+import { addProduct, at, registerAs, signIn, signUpWithStore } from './support'
 
 test.use(at('10.0.0.7'))
 
@@ -13,11 +13,7 @@ test('a cash Sale is rung up on a phone and turns up once in the list the Owner 
 
   const phone = await (await browser.newContext(at('10.0.0.8'))).newPage()
   await phone.clock.install()
-  await phone.goto('/sign-in')
-  await phone.getByLabel('Email').fill('mila@example.com')
-  await phone.getByLabel('Password').fill('correct horse battery')
-  await phone.getByRole('button', { name: 'Sign in' }).click()
-  await expect(phone.getByRole('heading', { name: 'Aling Mila Store' })).toBeVisible()
+  await signIn(phone, 'mila@example.com')
   await registerAs(phone, 'Counter phone')
   await expect(phone.getByRole('button', { name: 'Sardines 155g' })).toBeVisible()
   await phone.waitForLoadState('networkidle')
@@ -100,4 +96,64 @@ test('a cash Sale is rung up on a phone and turns up once in the list the Owner 
   await phone.getByLabel('Cash received').fill('20')
   await phone.getByRole('button', { name: 'Finish sale' }).click()
   await expect(phone.getByText('Sale A-000003 is recorded.')).toBeVisible()
+})
+
+test('a Device cannot be registered for another Store while it has a Sale to send, nor sell for the first one after', async ({ browser }) => {
+  const phone = await browser.newContext(at('10.0.0.11'))
+  const selling = await phone.newPage()
+  await selling.clock.install()
+  await signUpWithStore(selling, { email: 'fely@example.com', store: 'Aling Fely Store' })
+  await addProduct(selling, { name: 'Vinegar', price: '15', cost: '' })
+  await registerAs(selling, 'Phone')
+
+  await phone.route('**/api/entries*', (route) => route.abort())
+  await selling.getByRole('button', { name: 'Vinegar' }).click()
+  await selling.getByRole('button', { name: 'Take payment for ₱15.00' }).click()
+  await selling.getByLabel('Cash received').fill('15')
+  await selling.getByRole('button', { name: 'Finish sale' }).click()
+  await expect(selling.getByText('Sale A-000001 is recorded.')).toBeVisible()
+
+  const owner = await phone.newPage()
+  await signUpWithStore(owner, { email: 'gina@example.com', store: 'Aling Gina Store' })
+  await owner.goto('/devices/new')
+  await owner.getByLabel('Device name').fill('Phone')
+  await owner.getByRole('button', { name: 'Register this device' }).click()
+  await expect(owner.getByRole('main').getByRole('alert')).toContainText('This device still has sales to send')
+
+  await phone.unroute('**/api/entries*')
+  const sent = selling.waitForResponse((response) => response.url().includes('/api/entries') && response.ok())
+  await selling.clock.fastForward('01:00')
+  await sent
+  await selling.getByRole('button', { name: 'Next sale' }).click()
+  await selling.getByRole('button', { name: 'Vinegar' }).click()
+  await selling.getByRole('button', { name: 'Take payment for ₱15.00' }).click()
+  await selling.getByLabel('Cash received').fill('15')
+  await expect(async () => {
+    await owner.getByRole('button', { name: 'Register this device' }).click({ timeout: 500 })
+    await expect(owner).toHaveURL('/sell', { timeout: 500 })
+  }).toPass({ timeout: 10_000 })
+
+  // Nothing could ever send this one, so the screen must not say that it is recorded.
+  await selling.getByRole('button', { name: 'Finish sale' }).click()
+  await expect(selling.getByRole('main').getByRole('alert')).toContainText('it is not recorded')
+})
+
+test('a cart can still be paid for when the Owner hides everything in the meantime', async ({ browser }) => {
+  const laptop = await (await browser.newContext(at('10.0.0.12'))).newPage()
+  await signUpWithStore(laptop, { email: 'hilda@example.com', store: 'Aling Hilda Store' })
+  await addProduct(laptop, { name: 'Candles', price: '9', cost: '' })
+  const phone = await (await browser.newContext(at('10.0.0.13'))).newPage()
+  await phone.clock.install()
+  await signIn(phone, 'hilda@example.com')
+  await registerAs(phone, 'Phone')
+  await phone.getByRole('button', { name: 'Candles' }).click()
+
+  await laptop.getByRole('link', { name: 'Candles' }).click()
+  await laptop.getByRole('button', { name: 'Hide this product' }).click()
+  await expect(laptop).toHaveURL('/products')
+  await phone.clock.fastForward('01:00')
+  await expect(phone.getByText('There are no products to sell yet.')).toBeVisible()
+
+  await phone.getByRole('button', { name: 'Take payment for ₱9.00' }).click()
+  await expect(phone.getByText('Total ₱9.00')).toBeVisible()
 })

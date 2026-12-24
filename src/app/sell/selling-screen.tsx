@@ -93,7 +93,7 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
           {copy && !upToDate && <p className="border-wrong mb-2 border-l-4 pl-3">{text.sellingScreen.old}</p>}
           {copy?.products.length === 0 && <p className="text-ink-soft text-lg">{text.sellingScreen.none}</p>}
         </div>
-        {copy && copy.products.length > 0 && (
+        {copy && (copy.products.length > 0 || cart.length > 0) && (
           <Choosing products={copy.products} cart={cart} onChange={setCart} onPay={() => payFor(true)} />
         )}
         <div className="mt-10">

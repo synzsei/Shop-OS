@@ -354,6 +354,7 @@ export const sale = pgTable(
   ],
 )
 
+/** It has no cost yet, so profit on it is unknown. The Average Cost (ADR-0005) comes with Stock-Ins, in issue 30. */
 export const saleLine = pgTable(
   'sale_line',
   {

@@ -91,7 +91,7 @@ function Line({ text, line, onCount, onRemove }: {
 
   function type(value: string) {
     setTyped(value)
-    if (/^\d{1,4}$/.test(value) && Number(value) > 0) onCount(Number(value))
+    if (/^\d+$/.test(value) && Number(value) > 0) onCount(Number(value))
   }
 
   return (

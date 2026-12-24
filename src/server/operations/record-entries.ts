@@ -48,6 +48,7 @@ async function recordSale({ tx, actor, now }: DeviceContext, entry: SaleEntry): 
   }))
   const totalCentavos = lines.reduce((total, { amountCentavos }) => total + amountCentavos, 0)
   if (lines.some(({ quantity }) => quantity === 0 || quantity > mostWhole)) return unreadable
+  // Cash is the only way to pay so far, and no Device finishes a Sale before there is enough of it.
   if (totalCentavos > entry.cashReceivedCentavos) return unreadable
 
   const { id: shiftId, openedAt } = entry.shift

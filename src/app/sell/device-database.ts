@@ -22,4 +22,18 @@ export class DeviceDatabase extends Dexie {
     this.version(1).stores({ catalogue: '' })
     this.version(2).stores({ leftOff: '', queue: '++place' })
   }
+
+  /**
+   * Stops this Device recording anything more, so that the browser can become another one. Returns false, and changes
+   * nothing, while something is waiting: only this Device can send it. If the browser stays this Device after all, it
+   * gets back what it needs with its next copy of the catalogue.
+   */
+  async stopRecording(): Promise<boolean> {
+    return this.transaction('rw', this.catalogue, this.leftOff, this.queue, async () => {
+      if ((await this.queue.count()) > 0) return false
+      await this.leftOff.clear()
+      await this.catalogue.clear()
+      return true
+    })
+  }
 }

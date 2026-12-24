@@ -24,7 +24,9 @@ export default async function OwnerScreen() {
           {text.ownerScreen.devices}
         </ButtonLink>
       </div>
-      <SignOutButton text={text.signOut} />
+      <div className="mt-10">
+        <SignOutButton text={text.signOut} />
+      </div>
     </Screen>
   )
 }

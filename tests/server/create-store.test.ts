@@ -1,7 +1,6 @@
-import { sql } from 'drizzle-orm'
 import { expect, test } from 'vitest'
 import { createStore, viewStore } from '@/server/operations'
-import { browserOn, newEmail, serverAt, signedInLogin, storeActor } from './support'
+import { browserOn, newEmail, readyForTwoAtOnce, serverAt, signedInLogin, storeActor } from './support'
 
 test('an Owner signs up, creates a Store and finds it has exactly one Branch', async () => {
   const deps = serverAt('2027-01-15T08:00:00+08:00')
@@ -37,8 +36,7 @@ test('tapping twice creates one Store', async () => {
   const browser = browserOn(deps)
   await browser.signUp(newEmail())
   const login = await signedInLogin(browser)
-  // Connections opened beforehand, or the first tap would finish while the second is still connecting.
-  await Promise.all(Array.from({ length: 4 }, () => deps.db.execute(sql`select pg_sleep(0.05)`)))
+  await readyForTwoAtOnce(deps)
 
   const results = await Promise.all([
     createStore(deps, login, { name: 'Aling Nena Store' }),

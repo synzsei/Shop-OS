@@ -1,12 +1,12 @@
 import { centavosFrom } from '@/money'
+import { type NameError, parseName } from './name-input'
 
-const longestText = 100
+const longestCategory = 100
 
 /** A Product as a person typed it. */
 export type ProductInput = { name: string; category: string; cost: string; price: string }
 export type ProductInputError =
-  | 'name-missing'
-  | 'name-too-long'
+  | NameError
   | 'category-too-long'
   | 'cost-unreadable'
   | 'price-missing'
@@ -17,12 +17,12 @@ type ProductDetails = { name: string; category: string | null; costCentavos: num
 export function parseProductInput(
   input: ProductInput,
 ): { ok: true; details: ProductDetails } | { ok: false; error: ProductInputError } {
-  const name = input.name.trim()
-  if (!name) return { ok: false, error: 'name-missing' }
-  if (name.length > longestText) return { ok: false, error: 'name-too-long' }
+  const named = parseName(input.name)
+  if (!named.ok) return named
+  const { name } = named
 
   const category = input.category.trim() || null
-  if (category && category.length > longestText) return { ok: false, error: 'category-too-long' }
+  if (category && category.length > longestCategory) return { ok: false, error: 'category-too-long' }
 
   const costCentavos = input.cost.trim() ? centavosFrom(input.cost) : null
   if (input.cost.trim() && costCentavos === null) return { ok: false, error: 'cost-unreadable' }

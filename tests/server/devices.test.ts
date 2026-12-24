@@ -1,7 +1,7 @@
-import { sql } from 'drizzle-orm'
 import { expect, test } from 'vitest'
+import { deviceCookieName } from '@/server/device'
 import { listDevices, registerDevice } from '@/server/operations'
-import { browserOn, newDevice, newOwner, serverAt, storeActor } from './support'
+import { browserOn, newDevice, newOwner, readyForTwoAtOnce, serverAt, storeActor } from './support'
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
 
@@ -37,14 +37,11 @@ test('each Device in a Store gets the next prefix, and another Store starts from
   expect(await listDevices(deps, other.actor)).toMatchObject([{ prefix: 'A' }])
 })
 
-/** Opens connections beforehand, or the first of two calls would finish while the second is still connecting. */
-const readyForTwoAtOnce = () => Promise.all(Array.from({ length: 4 }, () => deps.db.execute(sql`select pg_sleep(0.05)`)))
-
 test('two Devices registered at once get different prefixes', async () => {
   const { actor, email } = await newOwner(deps, 'Aling Nena Store')
   const [phone, tablet] = [browserOn(deps), browserOn(deps)]
   await Promise.all([phone.signIn(email), tablet.signIn(email)])
-  await readyForTwoAtOnce()
+  await readyForTwoAtOnce(deps)
 
   const registered = await Promise.all([phone.registerDevice('Phone'), tablet.registerDevice('Tablet')])
 
@@ -55,7 +52,7 @@ test('two Devices registered at once get different prefixes', async () => {
 test('tapping twice registers one Device', async () => {
   const { browser, email } = await newOwner(deps, 'Aling Nena Store')
   const actor = await storeActor(browser)
-  await readyForTwoAtOnce()
+  await readyForTwoAtOnce(deps)
 
   const results = await Promise.all([
     registerDevice(deps, actor, { name: 'Phone' }),
@@ -93,7 +90,7 @@ test('a made-up credential is no Device', async () => {
   const { email } = await newOwner(deps, 'Aling Nena Store')
   await newDevice(deps, { email })
 
-  const thief = browserOn(deps, new Map([['shop-os.device', 'x'.repeat(43)]]))
+  const thief = browserOn(deps, new Map([[deviceCookieName, 'x'.repeat(43)]]))
 
   expect(await thief.currentDevice()).toBeNull()
   expect(await browserOn(deps).currentDevice()).toBeNull()

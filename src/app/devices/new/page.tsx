@@ -7,7 +7,6 @@ import { RegisterDeviceForm } from './register-device-form'
 
 export default async function RegisterDevicePage() {
   const { storeId } = await currentStoreActor()
-  // Registering it a second time would leave the first registration in the Owner's list with nothing behind it.
   if ((await currentDevice())?.storeId === storeId) redirect('/devices')
   const text = getText()
   return (

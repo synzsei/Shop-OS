@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { sql } from 'drizzle-orm'
 import { connect } from '@/db/client'
 import { createAuth, handleAuthRequest } from '@/server/auth'
 import type { Deps } from '@/server/deps'
@@ -17,6 +18,11 @@ export function serverAt(time: string): Deps {
     auth: createAuth({ db, baseUrl, secret: 'a-secret-used-only-by-the-tests-0123456789' }),
     now: () => new Date(time),
   }
+}
+
+/** Opens connections beforehand, or the first of two calls would finish while the second is still connecting. */
+export async function readyForTwoAtOnce({ db }: Deps) {
+  await Promise.all(Array.from({ length: 4 }, () => db.execute(sql`select pg_sleep(0.05)`)))
 }
 
 export const newEmail = () => `${randomUUID()}@example.com`

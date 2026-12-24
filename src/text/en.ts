@@ -48,7 +48,7 @@ export const en = {
     title: 'Devices',
     back: 'Back to your store',
     register: 'Register this device',
-    toSell: 'Open the selling screen',
+    toSell: 'Sign out and open the selling screen',
     none: 'You have not registered any devices yet.',
     thisDevice: 'This device',
     registered: (time: string) => `Registered ${time}`,

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { at } from './address'
+import { at } from './support'
 
 test.use(at('10.0.0.2'))
 

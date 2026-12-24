@@ -7,9 +7,10 @@ import type { RegisterDeviceError } from '@/server/operations'
 import type { Text } from '@/text'
 
 type RegisterDeviceText = Text['registerDevice']
+type Problem = RegisterDeviceError | 'already-registered' | 'unknown'
 
 /** Asks the server to register this browser. Returns null when it worked, or what went wrong. */
-async function registerThisDevice(name: FormDataEntryValue | null): Promise<RegisterDeviceError | 'unknown' | null> {
+async function registerThisDevice(name: FormDataEntryValue | null): Promise<Problem | null> {
   try {
     const response = await fetch('/api/devices', {
       method: 'POST',
@@ -17,7 +18,7 @@ async function registerThisDevice(name: FormDataEntryValue | null): Promise<Regi
       body: JSON.stringify({ name }),
     })
     if (response.ok) return null
-    return ((await response.json()) as { error: RegisterDeviceError }).error
+    return ((await response.json()) as { error: Problem }).error
   } catch {
     return 'unknown'
   }
@@ -34,8 +35,8 @@ export function RegisterDeviceForm({ text }: { text: RegisterDeviceText }) {
     setError(undefined)
     const problem = await registerThisDevice(name)
     if (problem === null) return startAfreshAt('/sell')
-    // Perhaps a second tap, after the first one registered it. The first screen knows where to go next.
-    if (problem === 'signed-out') return startAfreshAt('/')
+    // Registered since this form was opened, or by an earlier tap. The first screen knows where to go next.
+    if (problem === 'signed-out' || problem === 'already-registered') return startAfreshAt('/')
     setError(problem)
     setBusy(false)
   }

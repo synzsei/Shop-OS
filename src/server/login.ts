@@ -10,7 +10,7 @@ export type Login = {
   storeActor: StoreActor | null
 }
 
-/** A person acting in the Store their session is in. The only source of the current Store. */
+/** A person acting in the Store their session is in. Only this and a `DeviceActor` can say which Store is current. */
 export type StoreActor = {
   userId: string
   sessionId: string

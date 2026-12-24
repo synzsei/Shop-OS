@@ -1,15 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { at } from './address'
+import { at, signUpWithStore } from './support'
 
 test.use(at('10.0.0.1'))
 
 test('an Owner adds a Product, finds it, changes its price, and hides it', async ({ page }) => {
-  await page.goto('/sign-up')
-  await page.getByLabel('Email').fill('ising@example.com')
-  await page.getByLabel('Password').fill('correct horse battery')
-  await page.getByRole('button', { name: 'Create account' }).click()
-  await page.getByLabel('Store name').fill('Aling Ising Store')
-  await page.getByRole('button', { name: 'Create store' }).click()
+  await signUpWithStore(page, { email: 'ising@example.com', store: 'Aling Ising Store' })
 
   await page.getByRole('link', { name: 'Products' }).click()
   await expect(page.getByText('You have not added any products yet.')).toBeVisible()

@@ -2,12 +2,11 @@ import { count, eq } from 'drizzle-orm'
 import type { Tx } from '@/db/client'
 import { branch, device, session } from '@/db/schema'
 import { hashDeviceCredential, newDeviceCredential } from '../device'
+import { type NameError, parseName } from './name-input'
 import { storeOperation } from './store-operation'
 
-const longestName = 100
-
 export type RegisterDeviceResult = { ok: true; credential: string } | { ok: false; error: RegisterDeviceError }
-export type RegisterDeviceError = 'name-missing' | 'name-too-long' | 'signed-out'
+export type RegisterDeviceError = NameError | 'signed-out'
 
 /**
  * Registers what the person is holding for selling, and ends the session they did it with, so that they are not
@@ -15,9 +14,9 @@ export type RegisterDeviceError = 'name-missing' | 'name-too-long' | 'signed-out
  */
 export const registerDevice = storeOperation(
   async ({ tx, actor, now }, input: { name: string }): Promise<RegisterDeviceResult> => {
-    const name = input.name.trim()
-    if (!name) return { ok: false, error: 'name-missing' }
-    if (name.length > longestName) return { ok: false, error: 'name-too-long' }
+    const named = parseName(input.name)
+    if (!named.ok) return named
+    const { name } = named
 
     // A second tap waits here, and then finds that the first one ended the session.
     const ended = await tx.delete(session).where(eq(session.id, actor.sessionId))
@@ -46,7 +45,7 @@ async function insertWithNextPrefix(tx: Tx, details: Omit<typeof device.$inferIn
     const [devices] = await tx.select({ count: count() }).from(device)
     const added = await tx
       .insert(device)
-      .values({ ...details, prefix: prefixNumber((devices?.count ?? 0) + 1) })
+      .values({ ...details, prefix: nthPrefix((devices?.count ?? 0) + 1) })
       .onConflictDoNothing({ target: [device.storeId, device.prefix] })
     if (added.rowCount) return
     // Another Device took that prefix a moment ago. It is in the next count.
@@ -54,7 +53,7 @@ async function insertWithNextPrefix(tx: Tx, details: Omit<typeof device.$inferIn
 }
 
 /** A to Z, then AA, AB and so on, like the columns of a spreadsheet. */
-function prefixNumber(n: number): string {
+function nthPrefix(n: number): string {
   const last = String.fromCharCode(65 + ((n - 1) % 26))
-  return n <= 26 ? last : prefixNumber(Math.floor((n - 1) / 26)) + last
+  return n <= 26 ? last : nthPrefix(Math.floor((n - 1) / 26)) + last
 }

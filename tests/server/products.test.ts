@@ -1,7 +1,6 @@
-import { sql } from 'drizzle-orm'
 import { expect, test } from 'vitest'
 import { addProduct, editProduct, findProducts, setProductHidden, viewProduct } from '@/server/operations'
-import { addedProduct, newOwner, serverAt } from './support'
+import { addedProduct, newOwner, readyForTwoAtOnce, serverAt } from './support'
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
 
@@ -156,8 +155,7 @@ test('a refused edit changes nothing', async () => {
 test('two price changes at once both keep the price they really replaced', async () => {
   const { actor } = await newOwner(deps, 'Aling Nena Store')
   const productId = await addedProduct(deps, actor, sardines)
-  // Connections opened beforehand, or the first change would finish while the second is still connecting.
-  await Promise.all(Array.from({ length: 4 }, () => deps.db.execute(sql`select pg_sleep(0.05)`)))
+  await readyForTwoAtOnce(deps)
 
   await Promise.all([
     editProduct(deps, actor, { ...sardines, productId, shownPriceCentavos: 2500, price: '26' }),

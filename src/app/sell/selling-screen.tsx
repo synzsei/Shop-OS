@@ -10,7 +10,7 @@ import { useCatalogueCopy } from './catalogue-copy'
 /** A mini mart's whole catalogue is too long a list for a cheap phone. */
 const mostShown = 100
 
-/** Everything here comes from the copy on the Device, never straight from the server (ADR-0002). */
+/** What is for sale comes from the copy on the Device, never straight from the server (ADR-0002). */
 export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: string }) {
   const text = getText().sellingScreen
   const { copy, upToDate } = useCatalogueCopy(deviceId)

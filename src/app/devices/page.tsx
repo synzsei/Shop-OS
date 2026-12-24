@@ -1,6 +1,7 @@
 import { currentStoreActor } from '@/app/current-store-actor'
 import { StoreScreen } from '@/app/store-screen'
 import { ButtonLink } from '@/components/button'
+import { SignOutButton } from '@/components/sign-out-button'
 import { appDeps, currentDevice } from '@/server/app-deps'
 import { listDevices } from '@/server/operations'
 import { getText, timeToRead } from '@/text'
@@ -9,12 +10,17 @@ export default async function DevicesPage() {
   const devices = await listDevices(appDeps(), await currentStoreActor())
   const thisDevice = await currentDevice()
   const registered = devices.some(({ id }) => id === thisDevice?.deviceId)
-  const text = getText().devices
+  const { devices: text, signOut } = getText()
   return (
     <StoreScreen title={text.title} back={{ href: '/', words: text.back }}>
-      <ButtonLink look="main" href={registered ? '/sell' : '/devices/new'}>
-        {registered ? text.toSell : text.register}
-      </ButtonLink>
+      {registered ? (
+        // Whoever sells next must not find the Owner still signed in (ADR-0003).
+        <SignOutButton look="main" text={{ ...signOut, submit: text.toSell }} />
+      ) : (
+        <ButtonLink look="main" href="/devices/new">
+          {text.register}
+        </ButtonLink>
+      )}
       {devices.length === 0 && <p className="text-ink-soft mt-6 text-lg">{text.none}</p>}
       <ul className="divide-line/40 mt-4 divide-y">
         {devices.map((device) => (

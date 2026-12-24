@@ -3,11 +3,11 @@
 import { useState } from 'react'
 import type { Text } from '@/text'
 import { authRequest } from './auth-request'
-import { Button } from './button'
+import { Button, type Look } from './button'
 import { FormError } from './form'
 import { startAfreshAt } from './start-afresh'
 
-export function SignOutButton({ text }: { text: Text['signOut'] }) {
+export function SignOutButton({ text, look = 'quiet' }: { text: Text['signOut'] } & Partial<Look>) {
   const [failed, setFailed] = useState(false)
 
   async function signOut() {
@@ -18,8 +18,8 @@ export function SignOutButton({ text }: { text: Text['signOut'] }) {
   }
 
   return (
-    <div className="mt-10 space-y-3">
-      <Button look="quiet" onClick={signOut}>
+    <div className="space-y-3">
+      <Button look={look} onClick={signOut}>
         {text.submit}
       </Button>
       <FormError>{failed && text.failed}</FormError>

@@ -1,19 +1,23 @@
 import Dexie, { type Table } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { startAfreshAt } from '@/components/start-afresh'
 import type { Catalogue, FetchCatalogueResult } from '@/server/operations'
 
 /** How often a Device that is in use asks whether anything has changed. */
 const refreshEvery = 60_000
 
-const only = 'current'
+/** A request that hangs would otherwise hold up every later one. */
+const longestWait = 30_000
+
+const catalogueKey = 'current'
 
 /** What is kept on the Device. It is named after the Device, so registering again never shows an earlier Store's. */
 class DeviceDatabase extends Dexie {
   /** The whole catalogue is one record, so that it is replaced all at once or not at all. */
-  declare catalogue: Table<Catalogue, typeof only>
+  declare catalogue: Table<Catalogue, typeof catalogueKey>
 
-  constructor(deviceId: string) {
+  constructor(readonly deviceId: string) {
     super(`shop-os-${deviceId}`)
     this.version(1).stores({ catalogue: '' })
   }
@@ -22,13 +26,19 @@ class DeviceDatabase extends Dexie {
 /** Brings the copy up to date. Returns false when it could not. */
 async function refresh(database: DeviceDatabase): Promise<boolean> {
   try {
-    const have = (await database.catalogue.get(only))?.version
-    const response = await fetch(`/api/catalogue${have ? `?have=${have}` : ''}`, { cache: 'no-store' })
+    const have = (await database.catalogue.get(catalogueKey))?.version
+    const query = new URLSearchParams({ device: database.deviceId, ...(have && { have }) })
+    const response = await fetch(`/api/catalogue?${query}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(longestWait),
+    })
+    // This browser has become another Device since the page was opened.
+    if (response.status === 409) startAfreshAt('/sell')
     if (!response.ok) return false
     const fetched = (await response.json()) as FetchCatalogueResult
     if (fetched.changed) {
       const { version, storeName, products } = fetched
-      await database.catalogue.put({ version, storeName, products }, only)
+      await database.catalogue.put({ version, storeName, products }, catalogueKey)
     }
     return true
   } catch {
@@ -43,7 +53,7 @@ async function refresh(database: DeviceDatabase): Promise<boolean> {
 export function useCatalogueCopy(deviceId: string) {
   const [database] = useState(() => new DeviceDatabase(deviceId))
   const [upToDate, setUpToDate] = useState(true)
-  const copy = useLiveQuery(async () => (await database.catalogue.get(only)) ?? null, [database])
+  const copy = useLiveQuery(async () => (await database.catalogue.get(catalogueKey)) ?? null, [database])
 
   useEffect(() => {
     let left = false

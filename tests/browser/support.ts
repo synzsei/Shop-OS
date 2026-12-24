@@ -43,3 +43,13 @@ export async function registerAs(page: Page, name: string) {
   await page.getByRole('button', { name: 'Register this device' }).click()
   await expect(page).toHaveURL('/sell')
 }
+
+/** Sells one of a Product for exact cash, from the list on the selling screen back to it. */
+export async function sellOne(phone: Page, { name, price, saleNumber }: { name: string; price: string; saleNumber: string }) {
+  await phone.getByRole('button', { name }).click()
+  await phone.getByRole('button', { name: `Take payment for ₱${price}` }).click()
+  await phone.getByLabel('Cash received').fill(price)
+  await phone.getByRole('button', { name: 'Finish sale' }).click()
+  await expect(phone.getByText(`Sale ${saleNumber} is recorded.`)).toBeVisible()
+  await phone.getByRole('button', { name: 'Next sale' }).click()
+}

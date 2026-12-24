@@ -15,6 +15,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core'
+import { longestOfflineDays } from '../offline-limit'
 
 /** The role the app connects as. `migrateDatabase` creates it, so migrations only refer to it. */
 export const appRole = pgRole('shop_os_app').existing()
@@ -113,9 +114,17 @@ export const store = pgTable(
     slug: text().notNull().unique(),
     logo: text(),
     metadata: text(),
+    /** How many days a Device may go on selling without the server. An Owner can only shorten it (ADR-0002). */
+    offlineLimitDays: integer().notNull().default(longestOfflineDays),
     createdAt: at().notNull(),
   },
-  (table) => [storeSeparation(table.id)],
+  (table) => [
+    check(
+      'store_offline_limit_in_range',
+      sql`${table.offlineLimitDays} between 1 and ${sql.raw(String(longestOfflineDays))}`,
+    ),
+    storeSeparation(table.id),
+  ],
 )
 
 export const member = pgTable(

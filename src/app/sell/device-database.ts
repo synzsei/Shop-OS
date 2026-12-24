@@ -13,6 +13,8 @@ export class DeviceDatabase extends Dexie {
   declare catalogue: Table<Catalogue, typeof onlyOne>
   /** How far this Device's own Sales have got. */
   declare leftOff: Table<LeftOff, typeof onlyOne>
+  /** When this Device last had nothing left to tell the server and heard from it, by this Device's clock. */
+  declare inTouch: Table<{ at: number }, typeof onlyOne>
   /** The outgoing queue, in the order things were recorded. */
   declare queue: Table<Waiting, number, Omit<Waiting, 'place'>>
 
@@ -21,6 +23,7 @@ export class DeviceDatabase extends Dexie {
     super(`shop-os-${deviceId}`, { chromeTransactionDurability: 'strict' })
     this.version(1).stores({ catalogue: '' })
     this.version(2).stores({ leftOff: '', queue: '++place' })
+    this.version(3).stores({ inTouch: '' })
   }
 
   /**

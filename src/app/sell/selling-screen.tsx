@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { keepScreen } from '@/app/kept-screens'
 import { Button } from '@/components/button'
 import { Field } from '@/components/form'
 import { ProductLine } from '@/components/product-line'
@@ -8,14 +9,18 @@ import { Screen } from '@/components/screen'
 import { Signboard } from '@/components/signboard'
 import { TextLink } from '@/components/text-link'
 import { pesosToRead } from '@/money'
+import { longestOfflineDays } from '@/offline-limit'
 import { saleNumberToRead } from '@/sale-number'
 import type { Catalogue } from '@/server/operations'
 import { getText } from '@/text'
 import { addToCart, type Cart, countOf, totalOf } from './cart'
 import { useCatalogueCopy } from './catalogue-copy'
+import { maySellOfflineHere, useHasNetwork, useMaySellOffline } from './connection'
 import { DeviceDatabase } from './device-database'
+import { useOfflineLimit } from './offline-limit'
 import { useOutgoingQueue } from './outgoing-queue'
 import { Payment } from './payment'
+import { SyncStatus } from './sync-status'
 
 /** A mini mart's whole catalogue is too long a list for a cheap phone. */
 const mostShown = 100
@@ -30,10 +35,18 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
   const text = getText()
   const [database] = useState(() => new DeviceDatabase(deviceId))
   const { copy, upToDate } = useCatalogueCopy(database)
-  const recordSale = useOutgoingQueue(database)
+  const { waiting, recordSale } = useOutgoingQueue(database)
+  const connected = useHasNetwork() && upToDate
+  const maySellOffline = useMaySellOffline()
+  // A copy from before there was a limit in it is replaced as soon as there is internet.
+  const { stopped, stoppedNow, warnOf } = useOfflineLimit(database, copy?.offlineLimitDays ?? longestOfflineDays)
   const [cart, setCart] = useState<Cart>([])
   const [paying, setPaying] = useState(false)
   const [finished, setFinished] = useState<Finished>()
+
+  useEffect(() => {
+    if (maySellOfflineHere()) void keepScreen('/sell')
+  }, [])
 
   function payFor(nowPaying: boolean) {
     setPaying(nowPaying)
@@ -41,6 +54,7 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
   }
 
   async function finish(cashReceivedCentavos: number) {
+    if (stoppedNow()) return
     const lines = cart.map(({ sellingUnitId, count, priceCentavos }) => ({ sellingUnitId, count, priceCentavos }))
     const number = await recordSale({ lines, cashReceivedCentavos })
     setFinished({
@@ -64,6 +78,16 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
           <Button look="main" onClick={() => setFinished(undefined)}>
             {text.sellingScreen.next}
           </Button>
+        </>
+      )
+    }
+    // The cart is kept, and is there again once selling can go on.
+    if (stopped || !(connected || maySellOffline)) {
+      return (
+        <>
+          <h1 className="text-2xl font-bold">{stopped ? text.stopped.title : text.stopped.onlineOnlyTitle}</h1>
+          <p className="mt-2 text-lg">{stopped ? text.stopped.body : text.stopped.onlineOnlyBody}</p>
+          <p className="mt-2 text-lg">{text.stopped.safe}</p>
         </>
       )
     }
@@ -103,7 +127,25 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
     )
   }
 
-  return <Screen sign={<Signboard>{copy?.storeName ?? '\u00a0'}</Signboard>}>{screen()}</Screen>
+  return (
+    <Screen
+      sign={
+        <>
+          <Signboard>{copy?.storeName ?? '\u00a0'}</Signboard>
+          <SyncStatus
+            text={text.syncStatus}
+            waiting={waiting}
+            connected={connected}
+            maySellOffline={maySellOffline}
+            stopped={stopped}
+            warnOf={warnOf}
+          />
+        </>
+      }
+    >
+      {screen()}
+    </Screen>
+  )
 }
 
 /** Products whose name has every word searched for, in any order, as on the owner's own list. */

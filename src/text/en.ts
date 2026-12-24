@@ -55,6 +55,13 @@ export const en = {
     registered: (time: string) => `Registered ${time}`,
     prefixNote: 'Each sale is numbered with the letter of the device that made it.',
   },
+  offlineLimit: {
+    title: 'Selling without internet',
+    days: 'Days a device can sell without internet',
+    hint: 'After that it stops new sales until it is online again. Sales it has saved are never lost. A device that is offline now hears of a change when it is next online.',
+    submit: 'Save',
+    saved: 'Saved.',
+  },
   registerDevice: {
     title: 'Register this device',
     back: 'Back to devices',
@@ -85,6 +92,22 @@ export const en = {
     recorded: (saleNumber: string) => `Sale ${saleNumber} is recorded.`,
     next: 'Next sale',
     toOwner: 'Sign in as the owner',
+  },
+  syncStatus: {
+    synced: 'Everything is synced.',
+    waiting: (count: number) => (count === 1 ? '1 sale is waiting to sync.' : `${count} sales are waiting to sync.`),
+    offline: 'No connection. You can keep selling, and your sales are kept on this device until it is back.',
+    offlineNoSelling: 'No connection.',
+    onlineOnly: 'An iPhone or iPad can only sell with internet. To sell without it, use an Android phone or a laptop.',
+    stopsAt: (time: string) => `Connect this device to the internet before ${time}, or new sales will stop.`,
+  },
+  stopped: {
+    title: 'New sales have stopped',
+    body: 'This device has been offline for too long. Connect it to the internet to go on selling.',
+    onlineOnlyTitle: 'Selling here needs internet',
+    onlineOnlyBody:
+      'Selling without internet is not supported on iPhone and iPad. Connect to go on, or use an Android phone or a laptop.',
+    safe: 'Sales already recorded are safe. Any that are waiting will sync by themselves.',
   },
   payment: {
     title: 'Cart',
@@ -170,6 +193,12 @@ export const en = {
   notFound: {
     title: 'There is nothing at this address',
     back: 'Go to your store',
+  },
+  needsInternet: {
+    title: 'This needs internet',
+    body: 'There is no connection right now. Connect to the internet, then try again.',
+    retry: 'Try again',
+    toSelling: 'Go back to selling',
   },
   failure: {
     title: 'This screen did not load',

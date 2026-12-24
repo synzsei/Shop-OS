@@ -1,0 +1,2 @@
+ALTER TABLE "store" ADD COLUMN "offline_limit_days" integer DEFAULT 7 NOT NULL;--> statement-breakpoint
+ALTER TABLE "store" ADD CONSTRAINT "store_offline_limit_in_range" CHECK ("store"."offline_limit_days" between 1 and 7);

@@ -32,6 +32,7 @@ test('a Device gets its Store and what the Store sells, by name', async () => {
     changed: true,
     version: expect.any(String),
     storeName: 'Aling Nena Store',
+    offlineLimitDays: 7,
     leftOff: { lastNumber: 0, shift: null },
     products: [
       {

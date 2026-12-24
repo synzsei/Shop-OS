@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect } from 'react'
 import type { EntryResult, SaleEntry } from '@/server/operations'
 import { askServer } from './ask-server'
@@ -34,7 +35,11 @@ async function sendWaiting(database: DeviceDatabase): Promise<void> {
   for (let sentTo = 0; ; ) {
     const waiting = await database.queue.where('place').above(sentTo).limit(mostSentAtOnce).toArray()
     const last = waiting.at(-1)
-    if (!last) return
+    if (!last) {
+      // One left behind here was heard and could not be read, so the Device is in touch all the same.
+      if (sentTo > 0) await database.inTouch.put({ at: Date.now() }, onlyOne)
+      return
+    }
 
     const answer = await askServer<{ results: EntryResult[] }>(database.deviceId, '/api/entries', {
       send: { entries: waiting.map(({ entry }) => entry) },
@@ -47,15 +52,21 @@ async function sendWaiting(database: DeviceDatabase): Promise<void> {
   }
 }
 
-/** Sends what is waiting for as long as the screen is open. Returns how to record a Sale, which is then sent at once. */
+/**
+ * Sends what is waiting for as long as the screen is open. Returns how many entries that is, or undefined for the moment
+ * before it is known, and how to record a Sale, which is then sent at once.
+ */
 export function useOutgoingQueue(database: DeviceDatabase) {
   // Otherwise the browser may clear Sales that are still waiting when the phone runs short of space.
   useEffect(() => void navigator.storage?.persist().catch(() => {}), [])
 
   const sendNow = useRegularly(useCallback(() => sendWaiting(database), [database]))
-  return async (sale: Parameters<typeof recordSale>[1]) => {
-    const number = await recordSale(database, sale)
-    void sendNow()
-    return number
+  return {
+    waiting: useLiveQuery(() => database.queue.count(), [database]),
+    async recordSale(sale: Parameters<typeof recordSale>[1]) {
+      const number = await recordSale(database, sale)
+      void sendNow()
+      return number
+    },
   }
 }

@@ -14,11 +14,13 @@ async function refresh(database: DeviceDatabase): Promise<boolean> {
       query: have ? { have } : {},
     })
     if (!fetched) return false
+    // With something waiting, only getting it sent counts as being in touch. Otherwise trouble with it would stay hidden.
+    if ((await database.queue.count()) === 0) await database.inTouch.put({ at: Date.now() }, onlyOne)
     if (!fetched.changed) return true
 
-    const { version, storeName, products, leftOff } = fetched
+    const { version, storeName, offlineLimitDays, products, leftOff } = fetched
     await database.transaction('rw', database.catalogue, database.leftOff, async () => {
-      await database.catalogue.put({ version, storeName, products }, onlyOne)
+      await database.catalogue.put({ version, storeName, offlineLimitDays, products }, onlyOne)
       // What the Device kept itself is never behind. Only one that lost it learns something here.
       const kept = await database.leftOff.get(onlyOne)
       const lastNumber = Math.max(kept?.lastNumber ?? 0, leftOff.lastNumber)

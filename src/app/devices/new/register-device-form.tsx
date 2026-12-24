@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from 'react'
 import { Field, FormError, SubmitButton } from '@/components/form'
+import { forgetScreen } from '@/app/kept-screens'
 import { DeviceDatabase } from '@/app/sell/device-database'
 import { startAfreshAt } from '@/components/start-afresh'
 import type { RegisterDeviceError } from '@/server/operations'
@@ -23,7 +24,11 @@ async function registerThisDevice(
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name }),
     })
-    if (response.ok) return null
+    if (response.ok) {
+      // The selling screen kept for opening offline is the earlier Device's.
+      await forgetScreen('/sell')
+      return null
+    }
     return ((await response.json()) as { error: Problem }).error
   } catch {
     return 'unknown'

@@ -1,22 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { connect } from '@/db/client'
-import { createAuth, handleAuthRequest } from '@/server/auth'
+import { createAuth, handleAuthRequest, sessionCookie } from '@/server/auth'
 import type { Deps } from '@/server/deps'
 import { type DeviceActor, deviceCookieName, deviceFrom } from '@/server/device'
-import { type Login, loginFrom, type StoreActor } from '@/server/login'
+import { keepOpen, type Login, loginFrom, type StoreActor } from '@/server/login'
 import {
   addCashier,
   addProduct,
   createStore,
   editProduct,
   fetchCatalogue,
+  openOwnerScreens,
   type PinLockedEntry,
   type PinUnlockedEntry,
   type ProductInput,
   recordEntries,
   registerDevice,
   type SaleEntry,
+  setOwnPin,
 } from '@/server/operations'
 import { appUrlFor } from '../support/database'
 
@@ -25,11 +27,8 @@ const db = connect(appUrlFor('shop_os_test'))
 
 /** The server as the app builds it. Operations use the time given here, but Better Auth's sessions use the real one. */
 export function serverAt(time: string): Deps {
-  return {
-    db,
-    auth: createAuth({ db, baseUrl, secret: 'a-secret-used-only-by-the-tests-0123456789' }),
-    now: () => new Date(time),
-  }
+  const now = () => new Date(time)
+  return { db, auth: createAuth({ db, baseUrl, secret: 'a-secret-used-only-by-the-tests-0123456789', now }), now }
 }
 
 /** Opens connections beforehand, or the first of two calls would finish while the second is still connecting. */
@@ -49,6 +48,12 @@ export type Browser = {
   /** Registers this browser as a Device, and keeps the credential it is given. */
   registerDevice(name: string): ReturnType<typeof registerDevice>
   currentDevice(): Promise<DeviceActor | null>
+  /** Gives a PIN to open the owner screens on this Device, and keeps the login that comes of it. */
+  openOwnerScreens(given: { personId: string; pin: string }): ReturnType<typeof openOwnerScreens>
+  /** Tells the server that the person is still there. */
+  keepOpen(): Promise<boolean>
+  /** The same browser at another time. */
+  at(time: string): Browser
   /** The same cookies in someone else's hands. */
   copy(): Browser
 }
@@ -93,6 +98,21 @@ export function browserOn(deps: Deps, cookies = new Map<string, string>()): Brow
       return registered
     },
     currentDevice: () => deviceFrom(deps, headers()),
+    async openOwnerScreens(given) {
+      const device = await deviceFrom(deps, headers())
+      if (!device) throw new Error('This browser is not a Device')
+      const opened = await openOwnerScreens(deps, device, given)
+      if (opened.ok) {
+        const { name, value } = await sessionCookie(deps.auth, opened.sessionToken)
+        cookies.set(name, encodeURIComponent(value))
+      }
+      return opened
+    },
+    async keepOpen() {
+      const login = await currentLogin()
+      return login !== null && keepOpen(deps, login)
+    },
+    at: (time) => browserOn(serverAt(time), cookies),
     copy: () => browserOn(deps, new Map(cookies)),
   }
 }
@@ -182,9 +202,13 @@ export function pinUnlockedEntry(
   return { kind: 'pin-unlocked', id: randomUUID(), personId, pinId, round, approval }
 }
 
+/** The PIN of every Owner that `newOwnerWithRecords` makes. */
+export const ownersPin = '407182'
+
 /** An Owner whose Store has a row in every table a Store owns. Each row's words include the Store's name. */
 export async function newOwnerWithRecords(deps: Deps, storeName: string) {
   const owner = await newOwner(deps, storeName)
+  await setOwnPin(deps, owner.actor, { name: `${storeName} owner`, pin: ownersPin })
   const details = { name: `${storeName} rice`, category: `${storeName} food`, cost: '45' }
   const productId = await addedProduct(deps, owner.actor, { ...details, price: '52' })
   await editProduct(deps, owner.actor, { ...details, productId, shownPriceCentavos: 5200, price: '54' })

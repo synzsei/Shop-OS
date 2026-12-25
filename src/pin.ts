@@ -5,6 +5,9 @@ export type Role = 'owner' | 'manager' | 'cashier'
 /** After this many wrong tries in a row a PIN is locked. */
 export const mostWrongTries = 5
 
+/** What came of trying a PIN. */
+export type PinAnswer = 'right' | 'locked' | { triesLeft: number }
+
 /** Who can allow what a Cashier may not do alone. The server asks this too, and does not take a Device's word. */
 export const mayApprove = (role: Role) => role !== 'cashier'
 

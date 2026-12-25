@@ -5,6 +5,7 @@ import { Signboard } from '@/components/signboard'
 import { TextLink } from '@/components/text-link'
 import { appDeps } from '@/server/app-deps'
 import { viewStore } from '@/server/operations'
+import { LockedWhenIdle } from './locked-when-idle'
 
 /** What every owner screen past the first one has: the Store's name, a way back and a title. */
 export async function StoreScreen({ title, back, children }: {
@@ -14,10 +15,12 @@ export async function StoreScreen({ title, back, children }: {
 }) {
   const store = await viewStore(appDeps(), await currentStoreActor())
   return (
-    <Screen sign={<Signboard>{store.name}</Signboard>}>
-      <TextLink href={back.href}>{back.words}</TextLink>
-      <h1 className="mt-2 mb-6 text-2xl font-bold wrap-anywhere">{title}</h1>
-      {children}
-    </Screen>
+    <LockedWhenIdle>
+      <Screen sign={<Signboard>{store.name}</Signboard>}>
+        <TextLink href={back.href}>{back.words}</TextLink>
+        <h1 className="mt-2 mb-6 text-2xl font-bold wrap-anywhere">{title}</h1>
+        {children}
+      </Screen>
+    </LockedWhenIdle>
   )
 }

@@ -3,7 +3,7 @@ import type { DeviceActor } from '@/server/device'
 import * as operations from '@/server/operations'
 import { addedProduct, newDevice, newOwner, saleEntry, serverAt, unitSoldBy } from './support'
 
-const { editProduct, fetchCatalogue, recordEntries, setProductHidden } = operations
+const { editProduct, fetchCatalogue, listApprovers, openOwnerScreens, recordEntries, setOwnPin, setProductHidden } = operations
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
 
@@ -131,6 +131,11 @@ type ForDevices = {
  */
 const sentToDevice: Record<ForDevices, (device: DeviceActor, sellingUnitId: string) => Promise<unknown>> = {
   fetchCatalogue: (device) => fetchCatalogue(deps, device, { have: null }),
+  listApprovers: (device) => listApprovers(deps, device),
+  openOwnerScreens: async (device) => {
+    const [nena] = await listApprovers(deps, device)
+    return openOwnerScreens(deps, device, { personId: nena?.id ?? '', pin: '407182' })
+  },
   recordEntries: (device, sellingUnitId) => {
     const lines = [{ sellingUnitId, count: 1, priceCentavos: 2500 }]
     return recordEntries(deps, device, { entries: [saleEntry({ lines, cashReceivedCentavos: 2500 })] })
@@ -139,13 +144,14 @@ const sentToDevice: Record<ForDevices, (device: DeviceActor, sellingUnitId: stri
 
 test.each(Object.entries(sentToDevice))('%s sends a Device no cost', async (_name, send) => {
   const { owner, device } = await storeWithDevice()
+  await setOwnPin(deps, owner, { name: 'Nena', pin: '407182' })
   // Digits that are in no price, name or size here.
   const productId = await addedProduct(deps, owner, { ...sardines, cost: '7777.77' })
 
   const sent = JSON.stringify(await send(device, await unitSoldBy(deps, device, productId)))
 
   // Proof that the operation had something to send.
-  expect(sent).toMatch(/Sardines 155g|"ok":true/)
+  expect(sent).toMatch(/Sardines 155g|Nena|"ok":true/)
   // The digits could turn up in an ID or a version by chance, so only a whole number counts.
   expect(sent).not.toMatch(/\b7777\.?77\b/)
   expect(sent).not.toMatch(/cost/i)

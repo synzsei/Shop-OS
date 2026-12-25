@@ -41,11 +41,12 @@ export const newPin = async (pin: string) => ({
   pinId: randomUUID(),
   pinHash: await hashPin(pin),
   pinRound: 0,
+  pinWrongTries: 0,
   pinLockedAt: null,
 })
 
 /** Ends a lock, whatever Devices have counted so far. */
-export const newRound = { pinRound: sql`${person.pinRound} + 1`, pinLockedAt: null }
+export const newRound = { pinRound: sql`${person.pinRound} + 1`, pinWrongTries: 0, pinLockedAt: null }
 
 export type ChangeCashierResult = { ok: true } | { ok: false; error: 'no-such-person' }
 

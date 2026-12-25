@@ -195,7 +195,7 @@ export function SellingScreen({ deviceId, prefix }: { deviceId: string; prefix: 
 function ToOwner() {
   return (
     <div className="mt-10">
-      <TextLink href="/sign-in">{getText().sellingScreen.toOwner}</TextLink>
+      <TextLink href="/owner-pin">{getText().sellingScreen.toOwner}</TextLink>
     </div>
   )
 }

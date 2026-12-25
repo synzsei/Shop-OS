@@ -30,6 +30,7 @@ Both kinds of test drop and recreate their own databases, `shop_os_test` and `sh
 ## Add to it
 
 - **An operation** goes in `src/server/operations/`. Wrap it in `storeOperation`, which sets the current Store from the session, or in `ownerOperation` if only an Owner may do it. Then add it to the list in `tests/server/store-separation.test.ts`; the type check fails until you do.
+- **An owner screen** is wrapped in `StoreScreen`, which locks it on a Device once nobody is using it, and gets its actor from `currentStoreActor`, which asks for the PIN there.
 - **An operation for a Device**, such as counter work, is wrapped in `deviceOperation` instead. It also goes in the list in `tests/server/catalogue.test.ts`, which proves that no cost is sent to a Device.
 - **Something that needs an approver at the counter** asks for their PIN with `AskApproval` in `src/app/sell/ask-approval.tsx`. Its entry carries the `Approval` that gives, the server checks it with `isByAnApprover`, and the table keeps who it was. Unlocking a PIN is the example to follow.
 - **Something a Device records**, such as a Sale, never gets a request of its own. It is added to the outgoing queue in `src/app/sell/outgoing-queue.ts`, with or without internet, and `recordEntries` records it once however often it is sent.

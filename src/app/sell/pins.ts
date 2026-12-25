@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
-import { mostWrongTries, pinMatches } from '@/pin'
+import { mostWrongTries, type PinAnswer, pinMatches } from '@/pin'
 import type { Approval, DevicePerson } from '@/server/operations'
 import type { DeviceDatabase, PinTries } from './device-database'
 import { recordWith } from './outgoing-queue'
@@ -12,9 +12,6 @@ export const withPin = (people: DevicePerson[]) =>
   people.filter(
     (person): person is PersonWithPin => person.name !== null && person.pinId !== null && person.pinHash !== null,
   )
-
-/** What came of trying a PIN. */
-export type PinAnswer = 'right' | 'locked' | { triesLeft: number }
 
 /**
  * How a PIN stands on this Device. Whoever unlocks it starts a new round, here or on the server, and whatever is known

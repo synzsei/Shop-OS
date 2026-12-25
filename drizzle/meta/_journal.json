@@ -85,6 +85,13 @@
       "when": 1798153963461,
       "tag": "0011_people_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798160493814,
+      "tag": "0012_owner_screen_lock",
+      "breakpoints": true
     }
   ]
 }

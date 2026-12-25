@@ -36,6 +36,16 @@ export async function addProduct(page: Page, product: { name: string; price: str
   await expect(page).toHaveURL('/products')
 }
 
+/** Has the Owner signed in on this page choose a name and a PIN. */
+export async function setOwnPin(laptop: Page, { email, name, pin }: { email: string; name: string; pin: string }) {
+  await laptop.goto('/staff')
+  await laptop.getByRole('link', { name: email }).click()
+  await laptop.getByLabel('Your name').fill(name)
+  await laptop.getByLabel('Your PIN').fill(pin)
+  await laptop.getByRole('button', { name: 'Save' }).click()
+  await expect(laptop.getByText('Saved.')).toBeVisible()
+}
+
 /** Registers this browser as a Device, which ends on its selling screen. */
 export async function registerAs(page: Page, name: string) {
   await page.goto('/devices/new')
@@ -43,6 +53,14 @@ export async function registerAs(page: Page, name: string) {
   await page.getByRole('button', { name: 'Register this device' }).click()
   await expect(page).toHaveURL('/sell')
 }
+
+export async function enterPin(phone: Page, pin: string) {
+  await phone.getByLabel(/PIN/).fill(pin)
+  await phone.getByRole('button', { name: 'Continue' }).click()
+}
+
+/** What a form says is wrong. */
+export const alert = (page: Page) => page.getByRole('main').getByRole('alert')
 
 /** Sells one of a Product for exact cash, from the list on the selling screen back to it. */
 export async function sellOne(phone: Page, { name, price, saleNumber }: { name: string; price: string; saleNumber: string }) {

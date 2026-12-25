@@ -62,6 +62,8 @@ export const session = pgTable(
     ipAddress: text(),
     userAgent: text(),
     activeStoreId: uuid().references((): AnyPgColumn => store.id),
+    /** When a login on a Device ends unless it is used first, however long `expiresAt` leaves it. Null anywhere else. */
+    locksAt: at(),
     createdAt: at().notNull().defaultNow(),
     updatedAt: at().notNull().defaultNow(),
   },
@@ -223,6 +225,8 @@ export const person = pgTable(
     pinHash: text(),
     /** Goes up when the PIN is unlocked. Wrong tries, and the lock they lead to, only count in their round. */
     pinRound: integer().notNull().default(0),
+    /** How many in a row the server has refused in this round. A Device counts its own, and sends only the lock. */
+    pinWrongTries: integer().notNull().default(0),
     pinLockedAt: at(),
     /** A person is deactivated and never deleted, so that what they did still shows who did it. */
     deactivatedAt: at(),

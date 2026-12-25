@@ -52,9 +52,9 @@ test('an Owner registers a phone, which then sells from its own copy of the cata
 
   // The Owner is not left signed in, neither by going back nor by typing an address.
   await phone.goBack()
-  await expect(phone.getByLabel('Password')).toBeVisible()
+  await expect(phone.getByRole('link', { name: 'Sign in with email and password' })).toBeVisible()
   await phone.goto('/products')
-  await expect(phone).toHaveURL('/sign-in')
+  await expect(phone).toHaveURL('/owner-pin')
   await phone.goto('/')
   await expect(phone).toHaveURL('/sell')
   await expect(sardines).toBeVisible()
@@ -88,7 +88,9 @@ test('an Owner who signs in on a registered Device is signed out by going back t
   await oldForm.goto('/devices/new')
   await registerAs(phone, 'Counter phone')
 
-  await phone.getByRole('link', { name: 'Sign in as the owner' }).click()
+  // This Owner has not chosen a PIN.
+  await phone.getByRole('link', { name: 'Open the owner screens' }).click()
+  await phone.getByRole('link', { name: 'Sign in with email and password' }).click()
   await phone.getByLabel('Email').fill('luz@example.com')
   await phone.getByLabel('Password').fill('correct horse battery')
   await phone.getByRole('button', { name: 'Sign in' }).click()
@@ -104,7 +106,7 @@ test('an Owner who signs in on a registered Device is signed out by going back t
   await phone.getByRole('button', { name: 'Sign out and open the selling screen' }).click()
   await expect(phone).toHaveURL('/sell')
   await phone.goto('/devices')
-  await expect(phone).toHaveURL('/sign-in')
+  await expect(phone).toHaveURL('/owner-pin')
 })
 
 test('a selling screen left open follows the Device to another Store', async ({ browser }) => {

@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { inStore, type Tx } from '@/db/client'
 import * as schema from '@/db/schema'
 import type { Deps } from '@/server/deps'
-import { deviceCookieName, deviceFrom } from '@/server/device'
+import { type DeviceActor, deviceCookieName, deviceFrom } from '@/server/device'
 import type { StoreActor } from '@/server/login'
 import * as operations from '@/server/operations'
 import {
@@ -12,6 +12,7 @@ import {
   newEmail,
   newOwner,
   newOwnerWithRecords,
+  ownersPin,
   pinLockedEntry,
   pinUnlockedEntry,
   serverAt,
@@ -54,6 +55,10 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     const input = { search: '', hidden: false, storeId: b.actor.storeId }
     return operations.findProducts(deps, a.actor, input)
   },
+  listOwnerScreenPeople: (a, b) => {
+    const listOwnerScreenPeople = operations.listOwnerScreenPeople as (...args: [Deps, DeviceActor, ...unknown[]]) => Promise<unknown>
+    return listOwnerScreenPeople(deps, a.device, { storeId: b.actor.storeId, deviceId: b.device.deviceId })
+  },
   listDevices: (a, b) => {
     const listDevices = operations.listDevices as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>
     return listDevices(deps, a.actor, { storeId: b.actor.storeId })
@@ -65,6 +70,11 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
   listStaff: (a, b) => {
     const listStaff = operations.listStaff as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>
     return listStaff(deps, a.actor, { storeId: b.actor.storeId })
+  },
+  openOwnerScreens: async (a, b) => {
+    const [you] = await operations.listStaff(deps, b.actor)
+    const input = { personId: you?.id ?? '', pin: ownersPin, storeId: b.actor.storeId, deviceId: b.device.deviceId }
+    return operations.openOwnerScreens(deps, a.device, input)
   },
   recordEntries: async (a, b) => {
     const { storeId, ...theirs } = b.device

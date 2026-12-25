@@ -1,7 +1,7 @@
 import { currentStoreActor } from '@/app/current-store-actor'
 import { StoreScreen } from '@/app/store-screen'
 import { ButtonLink } from '@/components/button'
-import { SignOutButton } from '@/components/sign-out-button'
+import { ToSellingButton } from '@/components/to-selling-button'
 import { appDeps, currentDevice } from '@/server/app-deps'
 import { listDevices, viewStore } from '@/server/operations'
 import { getText, timeToRead } from '@/text'
@@ -13,12 +13,11 @@ export default async function DevicesPage() {
   const { offlineLimitDays } = await viewStore(appDeps(), actor)
   const thisDevice = await currentDevice()
   const registered = devices.some(({ id }) => id === thisDevice?.deviceId)
-  const { devices: text, offlineLimit, signOut } = getText()
+  const { devices: text, offlineLimit } = getText()
   return (
     <StoreScreen title={text.title} back={{ href: '/', words: text.back }}>
       {registered ? (
-        // Whoever sells next must not find the Owner still signed in (ADR-0003).
-        <SignOutButton look="main" text={{ ...signOut, submit: text.toSell }} />
+        <ToSellingButton look="main" />
       ) : (
         <ButtonLink look="main" href="/devices/new">
           {text.register}

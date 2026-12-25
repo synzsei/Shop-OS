@@ -1,5 +1,16 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { addProduct, at, registerAs, salesOn, sellOne, signIn, signUpWithStore } from './support'
+import {
+  addProduct,
+  alert,
+  at,
+  enterPin,
+  registerAs,
+  salesOn,
+  sellOne,
+  setOwnPin,
+  signIn,
+  signUpWithStore,
+} from './support'
 
 async function addCashier(laptop: Page, { name, pin }: { name: string; pin: string }) {
   await laptop.goto('/staff')
@@ -9,15 +20,6 @@ async function addCashier(laptop: Page, { name, pin }: { name: string; pin: stri
   await laptop.getByRole('button', { name: 'Add cashier' }).click()
   await expect(laptop).toHaveURL('/staff')
   await expect(laptop.getByRole('link', { name })).toBeVisible()
-}
-
-async function setOwnPin(laptop: Page, { email, name, pin }: { email: string; name: string; pin: string }) {
-  await laptop.goto('/staff')
-  await laptop.getByRole('link', { name: email }).click()
-  await laptop.getByLabel('Your name').fill(name)
-  await laptop.getByLabel('Your PIN').fill(pin)
-  await laptop.getByRole('button', { name: 'Save' }).click()
-  await expect(laptop.getByText('Saved.')).toBeVisible()
 }
 
 /** An Owner on a laptop who has a PIN and one Cashier, Ana, and a phone registered in their Store. */
@@ -42,11 +44,6 @@ async function staffedStore(
   return { context, phone }
 }
 
-async function enterPin(phone: Page, pin: string) {
-  await phone.getByLabel(/PIN/).fill(pin)
-  await phone.getByRole('button', { name: 'Continue' }).click()
-}
-
 async function switchTo(phone: Page, name: string, pin: string) {
   await phone.getByRole('button', { name, exact: true }).click()
   await enterPin(phone, pin)
@@ -59,8 +56,6 @@ async function catchUp(phone: Page) {
   await phone.clock.fastForward('01:00')
   await heard
 }
-
-const alert = (page: Page) => page.getByRole('main').getByRole('alert')
 
 test('people switch by PIN on one phone, online and offline, and each Sale shows who made it', async ({ page: laptop, browser }) => {
   const { context, phone } = await staffedStore(
@@ -179,7 +174,7 @@ test('a locked PIN is unlocked from the owner screens, by an Owner who signs in 
       await expect(phone.getByRole('button', { name: 'Continue' }).and(phone.locator(':disabled'))).toHaveCount(0)
     }
     await expect(phone.getByRole('heading', { name: `${name}'s PIN is locked` })).toBeVisible()
-    if (name === 'Nena') await expect(phone.getByText('Sign in as the owner to unlock it.')).toBeVisible()
+    if (name === 'Nena') await expect(phone.getByText('Open the owner screens and sign in with your email and password')).toBeVisible()
     await phone.getByRole('button', { name: 'Someone else' }).click()
   }
 

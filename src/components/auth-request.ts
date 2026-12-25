@@ -7,6 +7,8 @@ export async function authRequest(path: AuthPath, body: object = {}): Promise<st
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      // Gets there even if the page is left at once.
+      keepalive: true,
     })
     if (response.ok) return null
     if (response.status === 429) return 'TOO_MANY_REQUESTS'

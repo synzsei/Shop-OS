@@ -131,7 +131,7 @@ export const en = {
     toPayment: (total: string) => `Take payment for ${total}`,
     recorded: (saleNumber: string) => `Sale ${saleNumber} is recorded.`,
     next: 'Next sale',
-    toOwner: 'Sign in as the owner',
+    toOwner: 'Open the owner screens',
   },
   pins: {
     who: 'Who is selling?',
@@ -147,10 +147,18 @@ export const en = {
     locked: (person: string) => `${person}'s PIN is locked`,
     lockedWhy: (tries: number) => `There were ${tries} wrong tries.`,
     askToUnlock: 'Ask the owner to unlock it',
-    toUnlockOwn: 'Sign in as the owner to unlock it.',
+    toUnlockOwn: 'Open the owner screens and sign in with your email and password to unlock it.',
     approvalTitle: 'Approval needed',
     approveUnlock: (person: string) => `Unlock ${person}'s PIN`,
     noApprover: 'The owner has not chosen a PIN yet. They can do this after signing in, under Staff.',
+  },
+  ownerPin: {
+    title: 'Owner screens',
+    note: (minutes: number) => `Enter your PIN to open them. They close after ${minutes} minutes without use.`,
+    signIn: 'Sign in with email and password',
+    toUnlock: 'Sign in with your email and password, then unlock it under Staff.',
+    toSelling: 'Back to selling',
+    failed: 'That did not go through. Check your internet and try again.',
   },
   syncStatus: {
     synced: 'Everything is synced.',

@@ -19,8 +19,9 @@ const shared = globalThis as { shopOsDeps?: Deps }
 export function appDeps(): Deps {
   if (!shared.shopOsDeps) {
     const db = connect(fromEnv('DATABASE_URL'))
-    const auth = createAuth({ db, baseUrl: fromEnv('BETTER_AUTH_URL'), secret: fromEnv('BETTER_AUTH_SECRET') })
-    shared.shopOsDeps = { db, auth, now: () => new Date() }
+    const now = () => new Date()
+    const auth = createAuth({ db, baseUrl: fromEnv('BETTER_AUTH_URL'), secret: fromEnv('BETTER_AUTH_SECRET'), now })
+    shared.shopOsDeps = { db, auth, now }
   }
   return shared.shopOsDeps
 }

@@ -49,7 +49,7 @@ test('a phone goes offline, reloads, sells and reconnects, and each Sale is coun
   await sellOne(reopened, { name: 'Vinegar', price: '15.00', saleNumber: 'A-000003' })
 
   // What needs internet says so, and leads back to what does not.
-  await reopened.getByRole('link', { name: 'Sign in as the owner' }).click()
+  await reopened.getByRole('link', { name: 'Open the owner screens' }).click()
   await expect(reopened.getByRole('heading', { name: 'This needs internet' })).toBeVisible()
   await reopened.getByRole('button', { name: 'Go back to selling' }).click()
   await expect(reopened.getByText('3 sales are waiting to sync.')).toBeVisible()

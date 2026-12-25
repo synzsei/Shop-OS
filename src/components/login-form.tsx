@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react'
 import type { Text } from '@/text'
 import { authRequest } from './auth-request'
 import { Field, FormError, SubmitButton } from './form'
+import { markActive } from './last-active'
 import { startAfreshAt } from './start-afresh'
 
 type LoginText = Text['loginForm']
@@ -35,6 +36,7 @@ export function LoginForm({ mode, submit, text }: { mode: 'sign-up' | 'sign-in';
       setError(text.errors[errorNames[code] ?? 'unknown'])
       setBusy(false)
     } else {
+      markActive()
       startAfreshAt('/')
     }
   }

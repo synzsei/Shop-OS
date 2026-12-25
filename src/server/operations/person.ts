@@ -36,16 +36,23 @@ export async function isPersonHere(tx: Tx, personId: string): Promise<boolean> {
   return found !== undefined
 }
 
+/** Whether this is an Owner or Manager. */
+export async function hasLogin(tx: Tx, personId: string): Promise<boolean> {
+  const [found] = await tx.select({ userId: person.userId }).from(person).where(eq(person.id, personId))
+  return Boolean(found?.userId)
+}
+
 /** A PIN that nobody has tried yet. */
 export const newPin = async (pin: string) => ({
   pinId: randomUUID(),
   pinHash: await hashPin(pin),
   pinRound: 0,
+  pinWrongTries: 0,
   pinLockedAt: null,
 })
 
 /** Ends a lock, whatever Devices have counted so far. */
-export const newRound = { pinRound: sql`${person.pinRound} + 1`, pinLockedAt: null }
+export const newRound = { pinRound: sql`${person.pinRound} + 1`, pinWrongTries: 0, pinLockedAt: null }
 
 export type ChangeCashierResult = { ok: true } | { ok: false; error: 'no-such-person' }
 

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
+import { deviceCookieName } from '@/server/device'
 import {
-  listApprovers,
+  listOwnerScreenPeople,
   listStaff,
   openOwnerScreens,
   recordEntries,
@@ -10,10 +11,12 @@ import {
 } from '@/server/operations'
 import {
   addedCashier,
+  browserOn,
   newDevice,
   newOwner,
   pinLockedEntry,
   pinOn,
+  pinUnlockedEntry,
   readyForTwoAtOnce,
   serverAt,
   storeActor,
@@ -79,6 +82,20 @@ test('the right PIN, or unlocking it, gives back all the tries', async () => {
   expect(await phone.openOwnerScreens({ personId: nena, pin: '123456' })).toMatchObject({ ok: true })
 })
 
+test("a Device cannot give an Owner's tries back, or end their lock, by saying that they approved it", async () => {
+  const { owner, nena, phone, device } = await storeWithPhone()
+  const approval = { approvedBy: nena, approvedAt: '2027-01-15T07:45:00+08:00' }
+  const unlock = async () =>
+    recordEntries(deps, device, { entries: [pinUnlockedEntry(await pinOn(deps, device, nena), approval)] })
+  for (let tries = 0; tries < 4; tries++) await phone.openOwnerScreens({ personId: nena, pin: '000000' })
+
+  expect(await unlock()).toEqual([{ ok: false, error: 'unreadable' }])
+  expect(await phone.openOwnerScreens({ personId: nena, pin: '000000' })).toEqual(locked)
+  await unlock()
+
+  expect(await listStaff(deps, owner)).toMatchObject([{ locked: true }])
+})
+
 test('tries sent all at once are each counted', async () => {
   const { nena, device } = await storeWithPhone()
   await readyForTwoAtOnce(deps)
@@ -103,11 +120,11 @@ test('nobody but an Owner or Manager with a PIN opens the owner screens', async 
   }
   // An Owner who has not chosen a PIN.
   const { actor: newOwnersPhone } = await newDevice(deps, { email: (await newOwner(deps, 'Aling Luz Store')).email })
-  const [luz] = await listApprovers(deps, newOwnersPhone)
+  const [luz] = await listOwnerScreenPeople(deps, newOwnersPhone)
   expect(luz).toBeUndefined()
 
   expect(await phone.currentLogin()).toBeNull()
-  expect(await listApprovers(deps, device)).toEqual([{ id: expect.any(String), name: 'Nena', role: 'owner', locked: false }])
+  expect(await listOwnerScreenPeople(deps, device)).toEqual([{ id: expect.any(String), name: 'Nena', role: 'owner', locked: false }])
 })
 
 test('owner screens on a Device lock 5 minutes after the server last heard that someone was there', async () => {
@@ -115,7 +132,7 @@ test('owner screens on a Device lock 5 minutes after the server last heard that 
   await phone.openOwnerScreens({ personId: nena, pin: '407182' })
 
   // Only being there counts, and not that a page asked for something.
-  expect(await phone.at('2027-01-15T08:04:59+08:00').currentLogin()).toMatchObject({ locksWhenIdle: true })
+  expect(await phone.at('2027-01-15T08:04:59+08:00').currentLogin()).not.toBeNull()
   expect(await phone.at('2027-01-15T08:04:00+08:00').keepOpen()).toBe(true)
   expect(await phone.at('2027-01-15T08:08:59+08:00').currentLogin()).not.toBeNull()
 
@@ -130,8 +147,20 @@ test('a password opens them on a Device too, and they lock in the same way', asy
 
   await phone.signIn(email)
 
-  expect(await phone.at('2027-01-15T08:04:59+08:00').currentLogin()).toMatchObject({ locksWhenIdle: true })
+  expect(await phone.at('2027-01-15T08:04:59+08:00').currentLogin()).not.toBeNull()
   expect(await phone.at('2027-01-15T08:05:00+08:00').currentLogin()).toBeNull()
+})
+
+test('a login from before its browser became a Device is no use there', async () => {
+  const { email } = await storeWithPhone()
+  const cookies = new Map<string, string>()
+  const phone = browserOn(deps, cookies)
+  await phone.signIn(email)
+  expect(await phone.currentLogin()).not.toBeNull()
+
+  cookies.set(deviceCookieName, (await newDevice(deps, { email })).credential)
+
+  expect(await phone.currentLogin()).toBeNull()
 })
 
 test("an Owner's own phone or laptop, which is no Device, does not lock", async () => {
@@ -139,9 +168,9 @@ test("an Owner's own phone or laptop, which is no Device, does not lock", async 
 
   const nextDay = laptop.at('2027-01-16T08:00:00+08:00')
 
-  expect(await nextDay.currentLogin()).toMatchObject({ locksWhenIdle: false })
+  expect(await nextDay.currentLogin()).not.toBeNull()
   expect(await nextDay.keepOpen()).toBe(true)
-  expect(await nextDay.currentLogin()).toMatchObject({ locksWhenIdle: false })
+  expect(await nextDay.currentLogin()).not.toBeNull()
 })
 
 test('signing out on a Device ends what the PIN opened, for anyone who copied it too', async () => {

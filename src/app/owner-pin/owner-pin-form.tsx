@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { markActive } from '@/components/last-active'
 import { LockedPin, PickPerson, PinForm } from '@/components/pin-form'
 import { startAfreshAt } from '@/components/start-afresh'
 import type { PinAnswer } from '@/pin'
-import type { Approver } from '@/server/operations'
+import type { OwnerScreenPerson } from '@/server/operations'
 import { getText } from '@/text'
 
 /** Asks the server whether a PIN is right, and has it sign that person in if so. Fails if there is no answer. */
@@ -20,20 +21,20 @@ async function tryPin(personId: string, pin: string): Promise<PinAnswer> {
   return ((await response.json()) as { answer: PinAnswer }).answer
 }
 
-export function OwnerPinForm({ approvers }: { approvers: Approver[] }) {
+export function OwnerPinForm({ people }: { people: OwnerScreenPerson[] }) {
   return (
-    <PickPerson text={getText().pins} people={approvers}>
-      {(approver) => <OwnerPin key={approver.id} approver={approver} />}
+    <PickPerson text={getText().pins} people={people}>
+      {(person) => <OwnerPin key={person.id} person={person} />}
     </PickPerson>
   )
 }
 
-function OwnerPin({ approver }: { approver: Approver }) {
+function OwnerPin({ person }: { person: OwnerScreenPerson }) {
   const { ownerPin: text, pins: pinsText } = getText()
-  const [locked, setLocked] = useState(approver.locked)
+  const [locked, setLocked] = useState(person.locked)
   if (locked) {
     return (
-      <LockedPin text={pinsText} name={approver.name}>
+      <LockedPin text={pinsText} name={person.name}>
         <p className="text-lg">{text.toUnlock}</p>
       </LockedPin>
     )
@@ -41,14 +42,17 @@ function OwnerPin({ approver }: { approver: Approver }) {
   return (
     <PinForm
       text={pinsText}
-      person={approver}
+      person={person}
       failed={text.failed}
       tryPin={async (typed) => {
-        const answer = await tryPin(approver.id, typed)
+        const answer = await tryPin(person.id, typed)
         if (answer === 'locked') setLocked(true)
         return answer
       }}
-      onRight={() => startAfreshAt('/')}
+      onRight={() => {
+        markActive()
+        startAfreshAt('/')
+      }}
     />
   )
 }

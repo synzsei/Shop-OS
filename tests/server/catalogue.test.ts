@@ -3,7 +3,7 @@ import type { DeviceActor } from '@/server/device'
 import * as operations from '@/server/operations'
 import { addedProduct, newDevice, newOwner, saleEntry, serverAt, unitSoldBy } from './support'
 
-const { editProduct, fetchCatalogue, listApprovers, openOwnerScreens, recordEntries, setOwnPin, setProductHidden } = operations
+const { editProduct, fetchCatalogue, listOwnerScreenPeople, openOwnerScreens, recordEntries, setOwnPin, setProductHidden } = operations
 
 const deps = serverAt('2027-01-15T08:00:00+08:00')
 
@@ -127,13 +127,14 @@ type ForDevices = {
 
 /**
  * JOIN HERE. Every operation a Device may use has an entry that returns what the Device is sent, and leaving one out
- * is a type error. So is adding one that a Device may not use, which is all but counter work.
+ * is a type error. So is adding one that a Device may not use, which is all but counter work and
+ * asking for the owner screens to be opened.
  */
 const sentToDevice: Record<ForDevices, (device: DeviceActor, sellingUnitId: string) => Promise<unknown>> = {
   fetchCatalogue: (device) => fetchCatalogue(deps, device, { have: null }),
-  listApprovers: (device) => listApprovers(deps, device),
+  listOwnerScreenPeople: (device) => listOwnerScreenPeople(deps, device),
   openOwnerScreens: async (device) => {
-    const [nena] = await listApprovers(deps, device)
+    const [nena] = await listOwnerScreenPeople(deps, device)
     return openOwnerScreens(deps, device, { personId: nena?.id ?? '', pin: '407182' })
   },
   recordEntries: (device, sellingUnitId) => {

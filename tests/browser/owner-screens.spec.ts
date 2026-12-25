@@ -97,6 +97,34 @@ test('using one tab keeps another open', async ({ browser }) => {
 
   await expect(phone.getByRole('heading', { name: 'Aling Nena Store' })).toBeVisible()
   await expect(other.getByText('There are no sales yet.')).toBeVisible()
+
+  // Signing out in one leaves nothing to read in the other.
+  await phone.getByRole('button', { name: 'Sign out and open the selling screen' }).click()
+  await expect(phone).toHaveURL('/sell')
+  await expect(other).toHaveURL('/sell')
+})
+
+test('going forward does not bring back an owner screen that should have locked meanwhile', async ({ browser }) => {
+  const { context, phone } = await phoneOfOneSeller(browser, { email: 'nena.forward@example.com', address: '10.0.2.5' })
+  await openOwnerScreens(phone)
+  // Opened from the selling screen while the login still counts, so that all of it is one page to the browser.
+  await phone.goto('/sell')
+  await phone.getByRole('link', { name: 'Open the owner screens' }).click()
+  await phone.getByRole('link', { name: 'Sales' }).click()
+  const sales = phone.getByText('There are no sales yet.')
+  await expect(sales).toBeVisible()
+  await phone.goBack()
+  await phone.goBack()
+  await expect(phone.getByRole('button', { name: 'Vinegar' })).toBeVisible()
+  await phone.evaluate(async () => void (await navigator.serviceWorker.ready))
+
+  await context.setOffline(true)
+  await phone.clock.fastForward('05:00')
+  await phone.evaluate(() => history.go(2))
+
+  await expect(phone.getByRole('button', { name: 'Vinegar' })).toBeVisible()
+  await expect(phone).toHaveURL('/sell')
+  await expect(sales).toBeHidden()
 })
 
 test('a wrong PIN opens nothing, and after 5 the Owner has to sign in with their password', async ({ browser }) => {

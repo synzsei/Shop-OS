@@ -1,7 +1,7 @@
 import { count, eq } from 'drizzle-orm'
 import type { Tx } from '@/db/client'
 import { branch, device, session } from '@/db/schema'
-import { hashDeviceCredential, newDeviceCredential } from '../device'
+import { hashDeviceCredential, newCredential } from '../device'
 import { type NameError, parseName } from './name-input'
 import { storeOperation } from './store-operation'
 
@@ -26,7 +26,7 @@ export const registerDevice = storeOperation(
     const [sellingAt] = await tx.select({ branchId: branch.id }).from(branch)
     if (!sellingAt) throw new Error('The current Store has no Branch')
 
-    const credential = newDeviceCredential()
+    const credential = newCredential()
     await insertWithNextPrefix(tx, {
       storeId: actor.storeId,
       branchId: sellingAt.branchId,

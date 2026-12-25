@@ -5,6 +5,7 @@ import type { Text } from '@/text'
 import { authRequest } from './auth-request'
 import { Button, type Look } from './button'
 import { FormError } from './form'
+import { forgetActive } from './last-active'
 import { startAfreshAt } from './start-afresh'
 
 export function SignOutButton({ text, look = 'quiet' }: { text: Text['signOut'] } & Partial<Look>) {
@@ -12,9 +13,10 @@ export function SignOutButton({ text, look = 'quiet' }: { text: Text['signOut'] 
 
   async function signOut() {
     setFailed(false)
-    if (await authRequest('/sign-out')) setFailed(true)
+    if (await authRequest('/sign-out')) return setFailed(true)
+    forgetActive()
     // From there a registered Device goes to its selling screen, and anything else to signing in.
-    else startAfreshAt('/')
+    startAfreshAt('/')
   }
 
   return (

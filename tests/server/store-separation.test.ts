@@ -55,9 +55,9 @@ const attempts: Record<keyof typeof operations, (a: Owner, b: Owner) => Promise<
     const input = { search: '', hidden: false, storeId: b.actor.storeId }
     return operations.findProducts(deps, a.actor, input)
   },
-  listApprovers: (a, b) => {
-    const listApprovers = operations.listApprovers as (...args: [Deps, DeviceActor, ...unknown[]]) => Promise<unknown>
-    return listApprovers(deps, a.device, { storeId: b.actor.storeId, deviceId: b.device.deviceId })
+  listOwnerScreenPeople: (a, b) => {
+    const listOwnerScreenPeople = operations.listOwnerScreenPeople as (...args: [Deps, DeviceActor, ...unknown[]]) => Promise<unknown>
+    return listOwnerScreenPeople(deps, a.device, { storeId: b.actor.storeId, deviceId: b.device.deviceId })
   },
   listDevices: (a, b) => {
     const listDevices = operations.listDevices as (...args: [Deps, StoreActor, ...unknown[]]) => Promise<unknown>

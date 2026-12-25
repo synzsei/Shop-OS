@@ -174,7 +174,7 @@ test('a locked PIN is unlocked from the owner screens, by an Owner who signs in 
       await expect(phone.getByRole('button', { name: 'Continue' }).and(phone.locator(':disabled'))).toHaveCount(0)
     }
     await expect(phone.getByRole('heading', { name: `${name}'s PIN is locked` })).toBeVisible()
-    if (name === 'Nena') await expect(phone.getByText('Sign in as the owner to unlock it.')).toBeVisible()
+    if (name === 'Nena') await expect(phone.getByText('Open the owner screens and sign in with your email and password')).toBeVisible()
     await phone.getByRole('button', { name: 'Someone else' }).click()
   }
 

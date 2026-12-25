@@ -5,7 +5,10 @@ import { enterAsDevice } from '@/db/client'
 import { device } from '@/db/schema'
 import type { Deps } from './deps'
 
-/** A registered Device acting in its Store. It may do counter work, and is never a `StoreActor`. */
+/**
+ * A registered Device acting in its Store. It may do counter work and ask for the owner screens to be opened, and is never a
+ * `StoreActor`.
+ */
 export type DeviceActor = {
   deviceId: string
   storeId: string
@@ -15,7 +18,8 @@ export type DeviceActor = {
 
 export const deviceCookieName = 'shop-os.device'
 
-export const newDeviceCredential = () => randomBytes(32).toString('base64url')
+/** Something long and random that proves who is asking, such as a Device's credential or a login's token. */
+export const newCredential = () => randomBytes(32).toString('base64url')
 
 /** A credential is long and random, so unlike a password it needs no salt and no slow hash. */
 export const hashDeviceCredential = (credential: string) => createHash('sha256').update(credential).digest('hex')

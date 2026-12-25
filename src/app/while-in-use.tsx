@@ -1,19 +1,17 @@
 'use client'
 
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useState } from 'react'
 import { authRequest } from '@/components/auth-request'
+import { forgetActive, idleLeft, markActive } from '@/components/last-active'
 import { startAfreshAt } from '@/components/start-afresh'
-import { longestIdle } from '@/idle-lock'
-
-/** When anyone last did something on an owner screen. Every tab shares it, so using one keeps the others open. */
-const lastActiveKey = 'shop-os.owner-active-at'
 
 /** How often the server is told that someone is there. It never locks sooner than this page does. */
 const tellEvery = 30_000
 
-const signsOfUse = ['pointerdown', 'pointermove', 'keydown', 'input', 'wheel', 'scroll'] as const
+/** A laptop's timers may stand still while it sleeps, so the time is looked at more often than it needs to be. */
+const lookEvery = 10_000
 
-const idleLeft = () => Number(localStorage.getItem(lastActiveKey)) + longestIdle - Date.now()
+const signsOfUse = ['pointerdown', 'pointermove', 'keydown', 'input', 'wheel', 'scroll'] as const
 
 /**
  * Shows an owner screen for as long as somebody is using it, then signs out and goes to the selling screen. The server
@@ -22,7 +20,8 @@ const idleLeft = () => Number(localStorage.getItem(lastActiveKey)) + longestIdle
 export function WhileInUse({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState(false)
 
-  useEffect(() => {
+  // Before anything is painted, so that an old screen is not even seen for a moment.
+  useLayoutEffect(() => {
     let done = false
     let checking: ReturnType<typeof setTimeout> | undefined
     let telling: ReturnType<typeof setTimeout> | undefined
@@ -31,6 +30,7 @@ export function WhileInUse({ children }: { children: ReactNode }) {
     function lock() {
       if (done) return
       stop()
+      forgetActive()
       // Taken away at once, because the next page may be slow to come.
       setLocked(true)
       void authRequest('/sign-out')
@@ -42,7 +42,7 @@ export function WhileInUse({ children }: { children: ReactNode }) {
       clearTimeout(checking)
       const left = idleLeft()
       if (left <= 0) lock()
-      else checking = setTimeout(check, left)
+      else checking = setTimeout(check, Math.min(left, lookEvery))
     }
 
     async function tell() {
@@ -53,15 +53,15 @@ export function WhileInUse({ children }: { children: ReactNode }) {
       if (response?.status === 401) lock()
     }
 
-    function markActive() {
-      localStorage.setItem(lastActiveKey, String(Date.now()))
+    function noteUse() {
+      markActive()
       telling ??= setTimeout(tell, Math.max(0, toldAt + tellEvery - Date.now()))
     }
 
     function onUse() {
       // A phone that slept has not looked at the time since, and a touch must not open it again.
       if (idleLeft() <= 0) lock()
-      else markActive()
+      else noteUse()
     }
 
     function onReturn() {
@@ -75,14 +75,18 @@ export function WhileInUse({ children }: { children: ReactNode }) {
       for (const sign of signsOfUse) window.removeEventListener(sign, onUse, true)
       document.removeEventListener('visibilitychange', onReturn)
       window.removeEventListener('pageshow', onReturn)
+      window.removeEventListener('storage', check)
     }
 
-    // The server has just let someone open this screen.
-    markActive()
+    // Going back or forward can bring this screen up again without asking the server.
     check()
+    if (done) return
+    noteUse()
     for (const sign of signsOfUse) window.addEventListener(sign, onUse, { capture: true, passive: true })
     document.addEventListener('visibilitychange', onReturn)
     window.addEventListener('pageshow', onReturn)
+    // Another tab has been used, or has signed out.
+    window.addEventListener('storage', check)
     return stop
   }, [])
 

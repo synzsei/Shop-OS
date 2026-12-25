@@ -3,6 +3,7 @@ import { ButtonLink } from '@/components/button'
 import { Screen } from '@/components/screen'
 import { Signboard } from '@/components/signboard'
 import { SignOutButton } from '@/components/sign-out-button'
+import { ToSellingButton } from '@/components/to-selling-button'
 import { appDeps, currentDevice, currentLogin } from '@/server/app-deps'
 import { viewStore } from '@/server/operations'
 import { getText } from '@/text'
@@ -34,7 +35,7 @@ export default async function OwnerScreen() {
           </ButtonLink>
         </div>
         <div className="mt-10">
-          <SignOutButton text={device ? { ...text.signOut, submit: text.devices.toSell } : text.signOut} />
+          {device ? <ToSellingButton /> : <SignOutButton text={text.signOut} />}
         </div>
       </Screen>
     </LockedWhenIdle>

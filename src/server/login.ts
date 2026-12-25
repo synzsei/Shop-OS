@@ -3,6 +3,7 @@ import { enterAsPerson } from '@/db/client'
 import { member, session } from '@/db/schema'
 import { locksAfter } from '@/idle-lock'
 import type { Deps } from './deps'
+import { isFromDevice } from './device'
 
 /** An Owner or Manager who has signed in, whether or not they have a Store yet. */
 export type Login = {
@@ -27,7 +28,8 @@ export async function loginFrom({ auth, db, now }: Deps, headers: Headers): Prom
   if (!found) return null
 
   const { id: sessionId, userId, activeOrganizationId: chosenStoreId, locksAt } = found.session
-  if (locksAt && locksAt <= now()) return null
+  // One without a time to lock is from before this browser became a Device.
+  if (locksAt ? locksAt <= now() : isFromDevice(headers)) return null
   const memberships = await db.transaction(async (tx) => {
     await enterAsPerson(tx, userId)
     return tx

@@ -147,7 +147,7 @@ export const en = {
     locked: (person: string) => `${person}'s PIN is locked`,
     lockedWhy: (tries: number) => `There were ${tries} wrong tries.`,
     askToUnlock: 'Ask the owner to unlock it',
-    toUnlockOwn: 'Sign in as the owner to unlock it.',
+    toUnlockOwn: 'Open the owner screens and sign in with your email and password to unlock it.',
     approvalTitle: 'Approval needed',
     approveUnlock: (person: string) => `Unlock ${person}'s PIN`,
     noApprover: 'The owner has not chosen a PIN yet. They can do this after signing in, under Staff.',

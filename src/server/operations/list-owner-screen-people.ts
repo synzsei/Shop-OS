@@ -3,10 +3,10 @@ import { activeStaff, chosenName, roleOf } from './person'
 import { deviceOperation } from './store-operation'
 
 /** Someone who can open the owner screens on a Device with their PIN. */
-export type Approver = { id: string; name: string; role: Role; locked: boolean }
+export type OwnerScreenPerson = { id: string; name: string; role: Role; locked: boolean }
 
 /** Every Owner or Manager with a PIN, for a Device to ask which of them it is. */
-export const listApprovers = deviceOperation(async ({ tx }): Promise<Approver[]> =>
+export const listOwnerScreenPeople = deviceOperation(async ({ tx }): Promise<OwnerScreenPerson[]> =>
   (await activeStaff(tx)).flatMap((person) => {
     const role = roleOf(person)
     const name = chosenName(person)

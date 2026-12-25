@@ -5,7 +5,7 @@ import { Signboard } from '@/components/signboard'
 import { TextLink } from '@/components/text-link'
 import { longestIdleMinutes } from '@/idle-lock'
 import { appDeps, currentDevice, currentLogin } from '@/server/app-deps'
-import { listApprovers } from '@/server/operations'
+import { listOwnerScreenPeople } from '@/server/operations'
 import { getText } from '@/text'
 import { OwnerPinForm } from './owner-pin-form'
 
@@ -13,15 +13,15 @@ import { OwnerPinForm } from './owner-pin-form'
 export default async function OwnerPinPage() {
   const device = await currentDevice()
   if (!device || (await currentLogin())) redirect('/')
-  const approvers = await listApprovers(appDeps(), device)
+  const people = await listOwnerScreenPeople(appDeps(), device)
   const { appName, ownerPin: text, pins } = getText()
   return (
     <Screen sign={<Signboard>{appName}</Signboard>}>
       <h1 className="text-2xl font-bold">{text.title}</h1>
-      {approvers.length > 0 ? (
+      {people.length > 0 ? (
         <>
           <p className="text-ink-soft mt-2 mb-6 text-lg">{text.note(longestIdleMinutes)}</p>
-          <OwnerPinForm approvers={approvers} />
+          <OwnerPinForm people={people} />
           <p className="mt-10">
             <TextLink href="/sign-in">{text.signIn}</TextLink>
           </p>

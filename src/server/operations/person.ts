@@ -36,6 +36,12 @@ export async function isPersonHere(tx: Tx, personId: string): Promise<boolean> {
   return found !== undefined
 }
 
+/** Whether this is an Owner or Manager. */
+export async function hasLogin(tx: Tx, personId: string): Promise<boolean> {
+  const [found] = await tx.select({ userId: person.userId }).from(person).where(eq(person.id, personId))
+  return Boolean(found?.userId)
+}
+
 /** A PIN that nobody has tried yet. */
 export const newPin = async (pin: string) => ({
   pinId: randomUUID(),

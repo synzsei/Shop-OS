@@ -33,5 +33,8 @@ export const ownerOperation = <Input extends unknown[], Result>(
       context.actor.role === 'owner' ? work(context, ...input) : { ok: false, error: 'not-the-owner' },
   )
 
-/** The same as `storeOperation` for counter work, which is all that a registered Device may do. Nothing it returns may have a cost in it. */
+/**
+ * The same as `storeOperation` for what a registered Device may do, which is counter work and asking for the owner screens
+ * to be opened. Nothing it returns may have a cost in it.
+ */
 export const deviceOperation = operationFor<DeviceActor>()

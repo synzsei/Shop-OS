@@ -1,8 +1,9 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, lte, sql } from 'drizzle-orm'
 import { person, pinEvent, session } from '@/db/schema'
 import { locksAfter } from '@/idle-lock'
 import { isPinFor, mayApprove, mostWrongTries, pinMatches } from '@/pin'
+import { newCredential } from '../device'
 import { isId } from './is-id'
 import { roleOf, withLogin } from './person'
 import { deviceOperation } from './store-operation'
@@ -45,7 +46,7 @@ export const openOwnerScreens = deviceOperation(
     await tx.update(person).set({ pinWrongTries: 0 }).where(thisPerson)
     // Nothing else clears away the logins that locked by themselves.
     await tx.delete(session).where(and(eq(session.userId, found.userId), lte(session.locksAt, now)))
-    const sessionToken = randomBytes(32).toString('base64url')
+    const sessionToken = newCredential()
     await tx.insert(session).values({
       userId: found.userId,
       token: sessionToken,

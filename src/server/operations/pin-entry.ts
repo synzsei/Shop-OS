@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { person, pinEvent } from '@/db/schema'
 import { type Approval, isApproval, isByAnApprover } from './approval'
 import { isIdText, isTime, isWhole, type Loose, mostWhole } from './entry-values'
-import { isPersonHere, newRound } from './person'
+import { hasLogin, isPersonHere, newRound } from './person'
 import type { DeviceContext } from './store-operation'
 
 /** Which PIN it is, and the round of tries it happened in. It may have been unlocked or replaced before this arrives. */
@@ -36,7 +36,12 @@ export async function recordPinEvent({ tx, actor, now }: DeviceContext, entry: P
   if (recorded) return recorded.arrivedAt
 
   if (!(await isPersonHere(tx, personId))) return null
-  if (entry.kind === 'pin-unlocked' && !(await isByAnApprover(tx, entry.approval))) return null
+  if (entry.kind === 'pin-unlocked') {
+    // Whoever has a login unlocks their PIN with that. Otherwise a Device could give itself endless tries at a PIN
+    // that opens the owner screens.
+    if (await hasLogin(tx, personId)) return null
+    if (!(await isByAnApprover(tx, entry.approval))) return null
+  }
 
   const about = { id, storeId: actor.storeId, deviceId: actor.deviceId, personId, arrivedAt: now }
   if (entry.kind === 'pin-locked') {
